@@ -1,759 +1,642 @@
 
-/* =========================================
-   GLOBAL RESET
-========================================= */
 
 * {
-  margin: 0;
-  padding: 0;
   box-sizing: border-box;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, Helvetica, Arial, sans-serif;
 }
 
-html {
+html,
+body,
+#root {
   width: 100%;
-  min-height: 100%;
-  height: auto;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scroll-behavior: smooth;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
 }
 
 body {
-  width: 100%;
-  min-height: 100vh;
-  height: auto;
-  overflow-x: hidden;
-  overflow-y: auto;
+  font-family: Arial, Helvetica, sans-serif;
+  overflow: hidden;
 }
 
-#root {
-  width: 100%;
-  min-height: 100vh;
-  height: auto;
-  overflow: visible;
-}
-
-/* =========================================
-   DASHBOARD LAYOUT
-========================================= */
-
-.dashboard-layout {
-  width: 100%;
-  min-height: 100vh;
-  display: flex;
-  align-items: flex-start;
-}
-
-/* =========================================
-   FIXED SIDEBAR
-========================================= */
-
-.sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 250px;
-  height: 100vh;
-  height: 100dvh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  z-index: 1000;
-  flex-shrink: 0;
-}
-
-/* Optional: Hide sidebar scrollbar */
-
-.sidebar::-webkit-scrollbar {
-  width: 5px;
-}
-
-.sidebar::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.5);
-  border-radius: 10px;
-}
-
-/* =========================================
-   MAIN CONTENT
-========================================= */
-
-.main-content {
-  margin-left: 250px;
-  width: calc(100% - 250px);
-  min-height: 100vh;
-  height: auto;
-  overflow: visible;
-  overflow-x: hidden;
-}
-
-/* =========================================
-   PAGE CONTENT
-========================================= */
-
-.page-content {
-  width: 100%;
-  min-height: 100vh;
-  height: auto;
-  padding: 20px;
-  overflow: visible;
-}
-
-/* =========================================
-   REGISTRATION PAGE
-========================================= */
+/* =====================================
+   MAIN PAGE LAYOUT
+===================================== */
 
 .registration-page {
+  display: grid;
+  grid-template-columns: 50fr 50fr;
   width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  height: auto;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  position: relative;
-  padding: 20px;
-  overflow: visible;
-}
-
-.overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(15, 23, 42, 0.78) 0%,
-    rgba(30, 58, 138, 0.75) 100%
-  );
-  backdrop-filter: blur(4px);
-}
-
-/* =========================================
-   MAIN CONTAINER
-========================================= */
-
-.registration-container {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  max-width: 1200px;
-  height: auto;
-  max-height: none;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: #ffffff;
-  border-radius: 16px;
-  padding: 30px 36px;
-  box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.35);
+}
+
+/* =====================================
+   LEFT PANEL - WHITE
+===================================== */
+
+.reminders-panel {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  padding: 30px 55px;
+  gap: 25px;
+
+  background: #ffffff;
+  color: #202020;
+}
+
+/* =====================================
+   SCHOOL BRANDING
+===================================== */
+
+.school-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  overflow: visible;
-}
+  gap: 10px;
 
-/* =========================================
-   HEADER
-========================================= */
-
-.registration-header {
+  width: 100%;
   text-align: center;
-  margin-bottom: 24px;
-  padding-bottom: 18px;
-  border-bottom: 2px solid #e2e8f0;
-  flex-shrink: 0;
 }
 
-.registration-header .title {
-  color: #1e3a8a;
-  font-size: clamp(25px, 2.5vw, 36px);
-  font-weight: 800;
-  letter-spacing: -0.5px;
-  margin-bottom: 6px;
+.hfa-logo {
+  display: block;
+  width: 105px;
+  height: 105px;
+  object-fit: contain;
+  margin-top: 50px;
 }
 
-.registration-header .subtitle {
-  color: #64748b;
+.school-brand h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.school-brand p {
+  margin: 5px 0 0;
+  color: #666666;
   font-size: 15px;
+}
+
+/* =====================================
+   COMPUTER REMINDERS CONTENT
+===================================== */
+
+.reminders-content {
+  width: 100%;
+  max-width: 620px;
+  margin: 42px auto auto;
+}
+
+.section-label {
+  margin: 0 0 10px;
+  color: #2456a6;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+.reminders-content h2 {
+  margin: 0;
+  font-size: 29px;
+  line-height: 1.25;
+  font-weight: 700;
+  text-align: center;
+}
+
+.reminders-intro {
+  margin: 12px 0 22px;
+  color: #666666;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* =====================================
+   REMINDER LIST
+===================================== */
+
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 5px;
+}
+
+.reminder-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  min-height: 58px;
+  padding: 13px 10px;
+
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.reminder-item:first-child {
+  border-top: 1px solid #e5e5e5;
+}
+
+.reminder-item span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex: 0 0 30px;
+
+  color: #2456a6;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.reminder-item p {
+  flex: 1;
+  margin: 0;
+
+  color: #333333;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* =====================================
+   WHITE PANEL FOOTER
+===================================== */
+
+.reminders-footer {
+  width: 100%;
+  max-width: 620px;
+  margin-top: 25px;
+  padding-top: 16px;
+
+  border-top: 1px solid #e5e5e5;
+  text-align: center;
+}
+
+.reminders-footer p {
+  margin: 0;
+  color: #777777;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* =====================================
+   RIGHT PANEL - BLUE
+===================================== */
+
+.registration-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  padding: 35px 45px;
+
+  background: #173f7a;
+  color: #ffffff;
+}
+
+.registration-container {
+  width: 100%;
+  max-width: 580px;
+  margin: 0 auto;
+}
+
+/* =====================================
+   REGISTRATION HEADING
+===================================== */
+
+.registration-heading {
+  margin-bottom: 25px;
+}
+
+.form-label {
+  margin: 0 0 10px;
+  color: #d5e2f5;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.registration-heading h2 {
+  margin: 0;
+  font-size: clamp(27px, 2.5vw, 34px);
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.registration-heading > p:last-child {
+  margin: 12px 0 0;
+  color: #e0e9f7;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* =====================================
+   FORM GROUPS
+===================================== */
+
+.form-group {
+  margin-bottom: 22px;
+}
+
+.form-group > label {
+  display: block;
+  margin-bottom: 10px;
+
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.form-group select {
+  width: 100%;
+  height: 50px;
+  padding: 0 14px;
+
+  border: 1px solid #d8d8d8;
+  border-radius: 0;
+  outline: none;
+
+  background: #ffffff;
+  color: #222222;
+  font-size: 15px;
+}
+
+.form-group select:focus {
+  border: 2px solid #a9c9f5;
+}
+
+/* =====================================
+   PURPOSE SELECTION
+===================================== */
+
+.field-description {
+  margin: -3px 0 12px;
+  color: #dce7f6;
+  font-size: 13px;
+}
+
+.purpose-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.purpose-option {
+  display: flex !important;
+  align-items: center;
+  gap: 11px;
+
+  min-height: 48px;
+  margin: 0 !important;
+  padding: 10px 13px;
+
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 0;
+
+  background: transparent;
+  color: #ffffff;
+
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.purpose-option:hover,
+.purpose-option.selected {
+  background: #ffffff;
+  color: #173f7a;
+}
+
+.purpose-option input {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  margin: 0;
+
+  accent-color: #173f7a;
+  cursor: pointer;
+}
+
+.purpose-option span {
+  font-size: 14px;
   font-weight: 500;
 }
 
-/* =========================================
-   CONTENT GRID
-========================================= */
+/* =====================================
+   ERROR MESSAGE
+===================================== */
 
-.registration-content {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 28px;
-  align-items: stretch;
-  min-height: auto;
-  overflow: visible;
-}
+.registration-error {
+  margin: 12px 0;
+  padding: 11px 13px;
 
-/* =========================================
-   FORM CARD
-========================================= */
+  border: 1px solid #f2b9b9;
+  background: #fff1f1;
+  color: #9b1c1c;
 
-.form-card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 4px;
-}
-
-.form-card h3 {
-  color: #0f172a;
-  font-size: 21px;
-  font-weight: 700;
-  margin-bottom: 5px;
-}
-
-.form-instruction {
-  color: #64748b;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
-  margin-bottom: 18px;
 }
 
-form {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
+/* =====================================
+   REGISTER BUTTON
+===================================== */
 
-.input-group {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  text-align: left;
-}
-
-.input-group label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #334155;
-  text-transform: uppercase;
-  letter-spacing: 0.65px;
-}
-
-.input-field-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.input-icon {
-  position: absolute;
-  left: 14px;
-  width: 19px;
-  height: 19px;
-  color: #94a3b8;
-  pointer-events: none;
-}
-
-.input-field-wrapper input,
-.input-field-wrapper select {
+.register-button {
   width: 100%;
-  height: 43px;
-  padding: 9px 14px 9px 43px;
-  font-size: 14px;
-  color: #0f172a;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  border-radius: 7px;
-  outline: none;
-  transition: all 0.2s ease;
-}
+  min-height: 50px;
+  margin-top: 4px;
 
-.input-field-wrapper input:focus,
-.input-field-wrapper select:focus {
-  background: #ffffff;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-}
-
-.input-field-wrapper select {
-  cursor: pointer;
-}
-
-/* =========================================
-   PURPOSE CHECKBOXES
-========================================= */
-
-.checkbox-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px 12px;
-  margin-top: 3px;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #333;
-  cursor: pointer;
-  text-transform: none !important;
-  letter-spacing: normal !important;
-  font-weight: 500 !important;
-}
-
-.checkbox-label input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  accent-color: #2563eb;
-  cursor: pointer;
-}
-
-/* =========================================
-   SUBMIT BUTTON
-========================================= */
-
-.submit-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 11px 20px;
-  margin-top: 5px;
-  background: #2563eb;
-  color: #ffffff;
   border: none;
-  border-radius: 7px;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
-}
+  border-radius: 0;
 
-.submit-btn:hover {
-  background: #1d4ed8;
-  transform: translateY(-1px);
-}
+  background: #ffffff;
+  color: #173f7a;
 
-.submit-btn:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.btn-arrow {
-  width: 19px;
-  height: 19px;
-  transition: transform 0.2s ease;
-}
-
-.submit-btn:hover .btn-arrow {
-  transform: translateX(4px);
-}
-
-.btn-loading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.btn-spinner {
-  width: 18px;
-  height: 18px;
-  border: 3px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #ffffff;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* =========================================
-   LABORATORY GUIDELINES
-========================================= */
-
-.reminders-card {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 22px 24px;
-  min-width: 0;
-  overflow: visible;
-}
-
-.reminders-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 18px;
-  color: #1e3a8a;
-}
-
-.reminder-icon {
-  width: 23px;
-  height: 23px;
-  flex-shrink: 0;
-}
-
-.reminders-header h4 {
   font-size: 17px;
   font-weight: 700;
+
+  cursor: pointer;
+  transition: background 0.15s ease;
 }
 
-.reminder-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+.register-button:hover {
+  background: #e8eef7;
 }
 
-.reminder-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
+.register-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.session-note {
+  margin: 13px 0 0;
+  color: #dce7f6;
   font-size: 13px;
-  color: #475569;
-  line-height: 1.45;
+  text-align: center;
 }
 
-.rule-num {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  background: #e0e7ff;
-  color: #3730a3;
-  font-size: 12px;
-  font-weight: 800;
-  border-radius: 50%;
-  margin-top: 1px;
-}
+/* =====================================
+   REGISTRATION REFERENCE POPUP
+===================================== */
 
-/* =========================================
-   SUCCESS MODAL
-========================================= */
-
-.modal-overlay {
+.reference-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(4px);
-  display: flex;
-  justify-content: center;
-  align-items: center;
   z-index: 9999;
-  padding: 20px;
-  animation: fadeIn 0.2s ease-out;
-}
 
-.success-modal {
-  width: 100%;
-  max-width: 460px;
-  background: #ffffff;
-  border-radius: 16px;
-  padding: 35px 30px;
-  text-align: center;
-  box-shadow: 0 25px 35px -5px rgba(0, 0, 0, 0.2);
-  animation: popup 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.checkmark-wrapper {
-  width: 72px;
-  height: 72px;
-  margin: 0 auto 18px;
-  border-radius: 50%;
-  background: #dcfce7;
-  color: #16a34a;
   display: flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.45);
 }
 
-.checkmark-svg {
-  width: 40px;
-  height: 40px;
+.reference-popup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+
+  width: min(380px, 90%);
+  padding: 30px 25px;
+
+  border: 1px solid #dddddd;
+  border-radius: 0;
+
+  background: #ffffff;
+  color: #173f7a;
+
+  text-align: center;
+  animation: referenceAppear 0.15s ease-out;
 }
 
-.success-modal h2 {
-  color: #0f172a;
-  font-size: 23px;
-  font-weight: 800;
-  margin-bottom: 8px;
-}
-
-.modal-subtext {
-  color: #64748b;
-  font-size: 14px;
-  margin-bottom: 22px;
-}
-
-.session-card {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  border-radius: 9px;
-  padding: 18px;
-  margin-bottom: 22px;
-}
-
-.session-label {
-  display: block;
+.reference-popup span {
+  color: #555555;
   font-size: 12px;
   font-weight: 700;
-  color: #ff0000;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  margin-bottom: 6px;
+  letter-spacing: 1px;
 }
 
-.session-time {
-  display: block;
-  font-size: 30px;
-  font-weight: 800;
-  color: #ff0303;
-}
-
-.modal-close-btn {
-  width: 100%;
-  padding: 14px;
-  background: #15803d;
-  color: #ffffff;
-  border: none;
-  border-radius: 8px;
-  font-size: 15px;
+.reference-popup strong {
+  font-size: clamp(22px, 4vw, 30px);
   font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease;
+  letter-spacing: 1px;
 }
 
-.modal-close-btn:hover {
-  background: #166534;
-}
-
-/* =========================================
-   ANIMATIONS
-========================================= */
-
-@keyframes popup {
+@keyframes referenceAppear {
   from {
-    transform: scale(0.9);
     opacity: 0;
+    transform: scale(0.95);
   }
 
   to {
+    opacity: 1;
     transform: scale(1);
-    opacity: 1;
   }
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
+/* =====================================
+   SHORT DESKTOP SCREENS
+===================================== */
 
-  to {
-    opacity: 1;
-  }
-}
+@media (min-width: 901px) and (max-height: 750px) {
 
-/* =========================================
-   SHORT DESKTOP WINDOWS
-========================================= */
-
-@media (max-height: 800px) {
   .registration-page {
-    padding: 12px 18px;
+    grid-template-columns: 50fr 50fr;
   }
 
-  .registration-container {
-    padding: 20px 28px;
+  .reminders-panel {
+    padding: 18px 40px;
+    gap: 15px;
   }
 
-  .registration-header {
-    margin-bottom: 15px;
-    padding-bottom: 12px;
+  .school-brand {
+    gap: 6px;
   }
 
-  .registration-content {
-    gap: 18px;
+  .hfa-logo {
+    width: 85px;
+    height: 85px;
   }
 
-  .form-instruction {
-    margin-bottom: 12px;
+  .school-brand h1 {
+    font-size: 22px;
   }
 
-  form {
-    gap: 10px;
+  .reminders-content {
+    margin-top: 25px;
   }
 
-  .input-group {
-    gap: 5px;
+  .reminders-content h2 {
+    font-size: 25px;
   }
 
-  .input-field-wrapper input,
-  .input-field-wrapper select {
-    height: 38px;
+  .reminders-intro {
+    margin: 8px 0 14px;
   }
 
-  .reminders-card {
-    padding: 16px 18px;
+  .reminder-item {
+    min-height: 46px;
+    padding: 8px 10px;
   }
 
-  .reminder-list {
-    gap: 10px;
-  }
-}
-
-@media (max-height: 650px) {
-  .registration-page {
-    padding: 8px 14px;
-  }
-
-  .registration-container {
-    padding: 12px 22px;
-  }
-
-  .registration-header {
-    margin-bottom: 10px;
-    padding-bottom: 8px;
-  }
-
-  .registration-header .title {
-    font-size: 23px;
-  }
-
-  .registration-header .subtitle {
+  .reminder-item p {
     font-size: 12px;
   }
 
-  .form-card h3 {
-    font-size: 18px;
+  .reminders-footer {
+    margin-top: 12px;
   }
 
-  .form-instruction {
-    font-size: 11px;
-    margin-bottom: 8px;
+  .registration-panel {
+    padding: 20px 35px;
   }
 
-  form {
-    gap: 7px;
+  .registration-heading {
+    margin-bottom: 16px;
   }
 
-  .input-group {
-    gap: 4px;
+  .form-group {
+    margin-bottom: 14px;
   }
 
-  .input-group label {
-    font-size: 10px;
+  .purpose-option {
+    min-height: 40px;
+    padding: 7px 11px;
   }
 
-  .input-field-wrapper input,
-  .input-field-wrapper select {
-    height: 32px;
-    font-size: 12px;
-  }
-
-  .checkbox-grid {
-    gap: 5px 8px;
-  }
-
-  .checkbox-label {
-    font-size: 11px;
-  }
-
-  .submit-btn {
-    min-height: 34px;
-    padding: 7px 12px;
-    font-size: 12px;
-  }
-
-  .reminders-card {
-    padding: 12px 14px;
-  }
-
-  .reminders-header {
-    margin-bottom: 10px;
-  }
-
-  .reminders-header h4 {
-    font-size: 14px;
-  }
-
-  .reminder-list {
-    gap: 7px;
-  }
-
-  .reminder-list li {
-    font-size: 11px;
-  }
-
-  .rule-num {
-    min-width: 20px;
-    height: 20px;
-    font-size: 10px;
+  .register-button {
+    min-height: 44px;
   }
 }
 
-/* =========================================
-   TABLET AND MOBILE
-========================================= */
+/* =====================================
+   MOBILE AND TABLET
+===================================== */
 
-@media (max-width: 768px) {
-  .sidebar {
-    width: 220px;
-  }
+@media (max-width: 900px) {
 
-  .main-content {
-    margin-left: 220px;
-    width: calc(100% - 220px);
+  body {
+    overflow: auto;
   }
 
   .registration-page {
-    padding: 12px;
-    align-items: flex-start;
-  }
-
-  .registration-container {
-    padding: 18px;
-  }
-
-  .registration-content {
     grid-template-columns: 1fr;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .reminders-panel {
+    height: auto;
+    min-height: 600px;
+    padding: 30px 25px;
+    gap: 22px;
+  }
+
+  .school-brand {
+    gap: 8px;
+  }
+
+  .hfa-logo {
+    width: 90px;
+    height: 90px;
+  }
+
+  .school-brand h1 {
+    font-size: 22px;
+  }
+
+  .reminders-content {
+    margin-top: 30px;
+    margin-bottom: 0;
+  }
+
+  .reminder-item {
+    min-height: 48px;
+  }
+
+  .reminder-item p {
+    font-size: 13px;
+  }
+
+  .reminders-footer {
+    margin-top: 20px;
+  }
+
+  .registration-panel {
+    height: auto;
+    min-height: 650px;
+    padding: 40px 25px;
+  }
+}
+
+/* =====================================
+   SMALL MOBILE SCREENS
+===================================== */
+
+@media (max-width: 520px) {
+
+  .reminders-panel {
+    min-height: auto;
+    padding: 30px 20px;
+    gap: 22px;
+  }
+
+  .hfa-logo {
+    width: 75px;
+    height: 75px;
+  }
+
+  .school-brand h1 {
+    font-size: 19px;
+  }
+
+  .reminders-content {
+    margin-top: 25px;
+  }
+
+  .reminders-content h2,
+  .registration-heading h2 {
+    font-size: 26px;
+  }
+
+  .reminder-item {
+    min-height: 48px;
     gap: 12px;
   }
 
-  .reminders-card {
-    display: none;
+  .reminder-item p {
+    font-size: 13px;
   }
 
-  .registration-header .title {
-    font-size: 24px;
+  .registration-panel {
+    min-height: auto;
+    padding: 35px 20px;
   }
 
-  .registration-header .subtitle {
-    font-size: 12px;
-  }
-}
-
-@media (max-width: 480px) {
-  .registration-container {
-    padding: 14px;
-  }
-
-  .registration-header .title {
-    font-size: 21px;
-  }
-
-  .form-card h3 {
-    font-size: 18px;
-  }
-
-  .checkbox-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .purpose-grid {
+    grid-template-columns: 1fr;
   }
 }

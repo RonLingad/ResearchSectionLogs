@@ -1,920 +1,1004 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import "./LibraryCardLostRequest.css";
 
-const EMPTY_FORM = {
-  last_name: "",
-  first_name: "",
-  middle_name: "",
-  grade: "",
-  section: "",
-  patron_type: "Student",
-};
+const REQUESTS = "library_card_requests";
+const REMITTANCES = "library_card_remittances";
+const FEE = 12;
 
-const STATUS_OPTIONS = [
-  { value: "Pending", label: "Pending" },
-  { value: "Printed", label: "Printed" },
-  { value: "Claimed", label: "Claimed" },
+const GRADES = [
+  "Grade 1", "Grade 2", "Grade 3",
+  "Grade 4", "Grade 5", "Grade 6",
 ];
 
-const normalizeName = (firstName, lastName) => {
-  const first = String(firstName || "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toUpperCase();
+const money = (amount) =>
+  `₱${Number(amount || 0).toLocaleString("en-PH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 
-  const last = String(lastName || "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toUpperCase();
+const shortDate = (value) =>
+  value
+    ? new Date(value).toLocaleDateString("en-PH", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+    : "—";
 
-  return `${first}|${last}`;
-};
+const fullDate = (value) =>
+  value
+    ? new Date(value).toLocaleString("en-PH", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "—";
 
-const getFullName = (record) => {
-  const lastName = String(record.last_name || "").trim();
-  const firstName = String(record.first_name || "").trim();
-  const middleName = String(record.middle_name || "").trim();
+// Older records with status "Claimed" are treated as printed records.
+// Payment and claiming are determined independently by their timestamps.
+const isPrinted = (record) =>
+  record.status === "Printed" || record.status === "Claimed";
 
-  if (!lastName && !firstName && !middleName) {
-    return "—";
-  }
-
-  let name = "";
-
-  if (lastName) {
-    name += lastName;
-  }
-
-  if (firstName) {
-    name += name ? `, ${firstName}` : firstName;
-  }
-
-  if (middleName) {
-    name += ` ${middleName}`;
-  }
-
-  return name;
-};
-
-const getLostCount = (records, firstName, lastName) => {
-  const targetName = normalizeName(firstName, lastName);
-
-  return records.filter(
-    (record) =>
-      normalizeName(record.first_name, record.last_name) === targetName
-  ).length;
-};
-
-const formatDate = (dateValue) => {
-  if (!dateValue) return "—";
-
-  const date = new Date(dateValue);
-
-  if (Number.isNaN(date.getTime())) return "—";
-
-  return date.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-};
-
-const formatDateTime = (dateValue) => {
-  if (!dateValue) return "—";
-
-  const date = new Date(dateValue);
-
-  if (Number.isNaN(date.getTime())) return "—";
-
-  return date.toLocaleString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-};
+const isComplete = (record) =>
+  isPrinted(record) && Boolean(record.paid_at) && Boolean(record.claimed_at);
 
 export default function LibraryCardLostRequest() {
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [records, setRecords] = useState([]);
-  const [selectedStatus, setSelectedStatus] = useState("Pending");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [requests, setRequests] = useState([]);
+  const [remittances, setRemittances] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [updatingId, setUpdatingId] = useState(null);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [pendingRequest, setPendingRequest] = useState(null);
+  const [saving, setSaving] = useState(false);
 
-  // FETCH RECORDS
-  const fetchRecords = async () => {
+  const [activeTab, setActiveTab] = useState("pending");
+  const [search, setSearch] = useState("");
+  const [reportSearch, setReportSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+
+  const [fullName, setFullName] = useState("");
+  const [grade, setGrade] = useState("");
+  const [section, setSection] = useState("");
+
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const [selectedReceipt, setSelectedReceipt] = useState(null);
+  const [receiptRecords, setReceiptRecords] = useState([]);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
     setLoading(true);
-    setErrorMessage("");
+    setError("");
 
-    const { data, error } = await supabase
-      .from("library_card_requests")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const [requestResult, remittanceResult] = await Promise.all([
+      supabase
+        .from(REQUESTS)
+        .select("*")
+        .order("created_at", { ascending: false }),
 
-    if (error) {
-      console.error("Error fetching library card requests:", error);
-      setErrorMessage(
-        "Unable to load library card requests. Please try again."
-      );
-      setRecords([]);
+      supabase
+        .from(REMITTANCES)
+        .select("*")
+        .order("remitted_at", { ascending: false }),
+    ]);
+
+    if (requestResult.error) {
+      setError(requestResult.error.message);
     } else {
-      setRecords(data || []);
+      setRequests(requestResult.data || []);
+    }
+
+    if (remittanceResult.error) {
+      setError((previous) =>
+        previous
+          ? `${previous} | ${remittanceResult.error.message}`
+          : remittanceResult.error.message
+      );
+    } else {
+      setRemittances(remittanceResult.data || []);
     }
 
     setLoading(false);
   };
 
-  useEffect(() => {
-    fetchRecords();
-  }, []);
+  const notify = (text) => {
+    setNotice(text);
+    setError("");
+  };
 
-  // STATUS COUNTS
-  const pendingCount = useMemo(
-    () => records.filter((record) => record.status === "Pending").length,
-    [records]
+  const fail = (text) => {
+    setError(text);
+    setNotice("");
+  };
+
+  const addRequest = async (event) => {
+    event.preventDefault();
+
+    if (!fullName.trim() || !grade || !section.trim()) {
+      fail("Please complete the Full Name, Grade, and Section.");
+      return;
+    }
+
+    setSaving(true);
+    setNotice("");
+    setError("");
+
+    const { error: insertError } = await supabase.from(REQUESTS).insert({
+      full_name: fullName.trim(),
+      grade,
+      section: section.trim(),
+      status: "Pending",
+      amount: FEE,
+      paid_at: null,
+      claimed_at: null,
+      remittance_id: null,
+    });
+
+    setSaving(false);
+
+    if (insertError) {
+      fail(insertError.message);
+      return;
+    }
+
+    setFullName("");
+    setGrade("");
+    setSection("");
+    notify("New request added to Pending Requests.");
+    await fetchData();
+  };
+
+  const updateRequest = async (record, updates, successText) => {
+    setNotice("");
+    setError("");
+
+    const { error: updateError } = await supabase
+      .from(REQUESTS)
+      .update(updates)
+      .eq("id", record.id);
+
+    if (updateError) {
+      fail(updateError.message);
+      return;
+    }
+
+    notify(successText);
+    await fetchData();
+  };
+
+  // Payment can be recorded whether the request is pending or printed.
+  const markPaid = async (record) => {
+    if (record.paid_at) return;
+
+    await updateRequest(
+      record,
+      { paid_at: new Date().toISOString() },
+      `${record.full_name} has been marked as paid.`
+    );
+  };
+
+  // Only pending requests can be printed from the first table.
+  const markPrinted = async (record) => {
+    const confirmed = window.confirm(
+      `Mark ${record.full_name}'s library card as printed?`
+    );
+
+    if (!confirmed) return;
+
+    await updateRequest(
+      record,
+      { status: "Printed" },
+      "Request moved to Printed – Ready to Claim."
+    );
+  };
+
+  const markClaimed = async (record) => {
+    if (record.claimed_at) return;
+
+    await updateRequest(
+      record,
+      { claimed_at: new Date().toISOString() },
+      `${record.full_name} has been marked as claimed.`
+    );
+  };
+
+  const filtered = (list) => {
+    const term = search.trim().toLowerCase();
+    if (!term) return list;
+
+    return list.filter((record) =>
+      [record.full_name, record.grade, record.section]
+        .some((value) => String(value || "").toLowerCase().includes(term))
+    );
+  };
+
+  // TABLE 1: Newly requested cards that have not yet been printed.
+  const pendingRecords = useMemo(
+    () => filtered(requests.filter((record) => !isPrinted(record))),
+    [requests, search]
   );
 
-  const printedCount = useMemo(
-    () => records.filter((record) => record.status === "Printed").length,
-    [records]
+  // TABLE 2: Printed cards waiting for payment, claiming, or both.
+  const readyRecords = useMemo(
+    () =>
+      filtered(
+        requests.filter(
+          (record) => isPrinted(record) && !isComplete(record)
+        )
+      ),
+    [requests, search]
   );
 
-  const claimedCount = useMemo(
-    () => records.filter((record) => record.status === "Claimed").length,
-    [records]
-  );
-
-  // COMPLETED RECORDS
+  // TABLE 3: Printed, paid, and claimed cards.
   const completedRecords = useMemo(
-    () => records.filter((record) => record.status === "Claimed"),
-    [records]
+    () => filtered(requests.filter(isComplete)),
+    [requests, search]
   );
 
-  // FILTER RECORDS BY STATUS AND SEARCH
-  const displayedRecords = useMemo(() => {
-    const search = searchTerm.trim().toUpperCase();
+  // All paid records, whether remitted or not.
+  const allPaidRecords = useMemo(
+    () => requests.filter((record) => Boolean(record.paid_at)),
+    [requests]
+  );
 
-    return records.filter((record) => {
-      if (record.status !== selectedStatus) {
-        return false;
-      }
+  const reportRecords = useMemo(() => {
+    const term = reportSearch.trim().toLowerCase();
 
-      if (!search) {
-        return true;
-      }
+    return allPaidRecords.filter((record) => {
+      const matchesSearch = [
+        record.full_name,
+        record.grade,
+        record.section,
+      ].some((value) => String(value || "").toLowerCase().includes(term));
 
-      const firstName = String(record.first_name || "").toUpperCase();
-      const middleName = String(record.middle_name || "").toUpperCase();
-      const lastName = String(record.last_name || "").toUpperCase();
-      const fullName = `${lastName} ${firstName} ${middleName}`;
+      const date = record.paid_at
+        ? new Date(record.paid_at).toISOString().slice(0, 10)
+        : "";
 
       return (
-        firstName.includes(search) ||
-        middleName.includes(search) ||
-        lastName.includes(search) ||
-        fullName.includes(search)
+        matchesSearch &&
+        (!fromDate || date >= fromDate) &&
+        (!toDate || date <= toDate)
       );
     });
-  }, [records, selectedStatus, searchTerm]);
+  }, [allPaidRecords, reportSearch, fromDate, toDate]);
 
-  // FORM HANDLING
-  const handleChange = (event) => {
-    const { name, value } = event.target;
+  const reportTotal = reportRecords.reduce(
+    (total, record) => total + Number(record.amount || FEE),
+    0
+  );
 
-    setForm((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+  // Remit only paid records that have not yet been assigned a remittance ID.
+  const unremittedRecords = allPaidRecords.filter(
+    (record) => !record.remittance_id
+  );
+
+  const unremittedTotal = unremittedRecords.reduce(
+    (total, record) => total + Number(record.amount || FEE),
+    0
+  );
+
+  const exportPaidReport = () => {
+    const doc = new jsPDF({ orientation: "landscape" });
+
+    doc.setFontSize(15);
+    doc.setFont("helvetica", "bold");
+    doc.text("HOLY FAMILY ACADEMY", 14, 15);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("LIBRARY CARD PAYMENT REPORT", 14, 22);
+    doc.text(`Date Generated: ${fullDate(new Date())}`, 14, 28);
+
+    autoTable(doc, {
+      startY: 34,
+      head: [[
+        "Date Paid",
+        "Full Name",
+        "Grade",
+        "Section",
+        "Date Claimed",
+        "Amount",
+      ]],
+      body: reportRecords.map((record) => [
+        shortDate(record.paid_at),
+        record.full_name || "",
+        record.grade || "",
+        record.section || "",
+        shortDate(record.claimed_at),
+        money(record.amount || FEE),
+      ]),
+      foot: [[
+        "", "", "", "", "TOTAL",
+        money(reportTotal),
+      ]],
+      theme: "grid",
+      styles: {
+        font: "helvetica",
+        fontSize: 9,
+        cellPadding: 3,
+      },
+      headStyles: {
+        fillColor: [55, 55, 55],
+        textColor: 255,
+      },
+      footStyles: {
+        fillColor: [238, 238, 238],
+        textColor: 20,
+        fontStyle: "bold",
+      },
+    });
+
+    doc.save("Library_Card_Paid_Report.pdf");
   };
 
-  const resetForm = () => {
-    setForm(EMPTY_FORM);
+  const exportReceiptPDF = async (remittance, records) => {
+    const doc = new jsPDF();
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text("HOLY FAMILY ACADEMY", pageWidth / 2, 20, {
+      align: "center",
+    });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("LIBRARY CARD COLLECTION", pageWidth / 2, 27, {
+      align: "center",
+    });
+
+    doc.setFontSize(13);
+    doc.text("REMITTANCE RECEIPT", pageWidth / 2, 36, {
+      align: "center",
+    });
+
+    doc.setDrawColor(150);
+    doc.line(15, 42, pageWidth - 15, 42);
+
+    doc.setFontSize(10);
+    doc.text(`Receipt No.: R-${remittance.id}`, 15, 52);
+    doc.text(`Date Remitted: ${fullDate(remittance.remitted_at)}`, 15, 59);
+    doc.text(`Total Number of Requests: ${remittance.record_count}`, 15, 66);
+
+    autoTable(doc, {
+      startY: 74,
+      head: [["Full Name", "Grade", "Section", "Amount"]],
+      body: records.map((record) => [
+        record.full_name || "",
+        record.grade || "",
+        record.section || "",
+        money(record.amount || FEE),
+      ]),
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 3 },
+      headStyles: { fillColor: [55, 55, 55] },
+    });
+
+    const finalY = (doc.lastAutoTable?.finalY || 85) + 14;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text(
+      `TOTAL REMITTED: ${money(remittance.total_amount)}`,
+      pageWidth - 15,
+      finalY,
+      { align: "right" }
+    );
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text("Prepared by: __________________________", 15, finalY + 28);
+    doc.text("Received by: __________________________", 15, finalY + 43);
+
+    doc.save(`Remittance_Receipt_R-${remittance.id}.pdf`);
   };
 
-  // INSERT REQUEST
-  const insertRequest = async (requestData) => {
-    setSubmitting(true);
-    setErrorMessage("");
-    setSuccessMessage("");
+  const exportRemittanceHistory = () => {
+    const doc = new jsPDF({ orientation: "landscape" });
 
-    const cleanedForm = {
-      last_name: requestData.last_name
-        .trim()
-        .replace(/\s+/g, " ")
-        .toUpperCase(),
-      first_name: requestData.first_name
-        .trim()
-        .replace(/\s+/g, " ")
-        .toUpperCase(),
-      middle_name: requestData.middle_name
-        .trim()
-        .replace(/\s+/g, " ")
-        .toUpperCase(),
-      grade: requestData.grade.trim(),
-      section: requestData.section
-        .trim()
-        .replace(/\s+/g, " ")
-        .toUpperCase(),
-      patron_type: requestData.patron_type,
-      status: "Pending",
-    };
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(15);
+    doc.text("HOLY FAMILY ACADEMY", 14, 15);
 
-    const { data, error } = await supabase
-      .from("library_card_requests")
-      .insert([cleanedForm])
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("LIBRARY CARD REMITTANCE HISTORY", 14, 22);
+    doc.text(`Date Generated: ${fullDate(new Date())}`, 14, 28);
+
+    autoTable(doc, {
+      startY: 34,
+      head: [[
+        "Receipt No.",
+        "Date Remitted",
+        "Number of Requests",
+        "Total Amount",
+      ]],
+      body: remittances.map((item) => [
+        `R-${item.id}`,
+        fullDate(item.remitted_at),
+        String(item.record_count || 0),
+        money(item.total_amount),
+      ]),
+      foot: [[
+        "",
+        "TOTAL REMITTANCES",
+        String(remittances.reduce(
+          (sum, item) => sum + Number(item.record_count || 0), 0
+        )),
+        money(remittances.reduce(
+          (sum, item) => sum + Number(item.total_amount || 0), 0
+        )),
+      ]],
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 3 },
+      headStyles: { fillColor: [55, 55, 55] },
+      footStyles: {
+        fillColor: [238, 238, 238],
+        textColor: 20,
+        fontStyle: "bold",
+      },
+    });
+
+    doc.save("Library_Card_Remittance_History.pdf");
+  };
+
+  const createRemittance = async () => {
+    if (!unremittedRecords.length) {
+      fail("There are no paid requests waiting for remittance.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Create a remittance for ${unremittedRecords.length} paid request(s), totaling ${money(unremittedTotal)}?`
+    );
+
+    if (!confirmed) return;
+
+    setSaving(true);
+    setNotice("");
+    setError("");
+
+    // Create the receipt record first.
+    const { data: receipt, error: receiptError } = await supabase
+      .from(REMITTANCES)
+      .insert({
+        record_count: unremittedRecords.length,
+        total_amount: unremittedTotal,
+        notes: "Library card collection",
+      })
       .select()
       .single();
 
-    if (error) {
-      console.error("Error adding library card request:", error);
+    if (receiptError) {
+      setSaving(false);
+      fail(receiptError.message);
+      return;
+    }
 
-      setErrorMessage(
-        `Unable to add the request: ${error.message || "Unknown error"}`
+    // Link the included paid requests to this receipt.
+    const ids = unremittedRecords.map((record) => record.id);
+
+    const { error: linkError } = await supabase
+      .from(REQUESTS)
+      .update({ remittance_id: receipt.id })
+      .in("id", ids);
+
+    setSaving(false);
+
+    if (linkError) {
+      fail(
+        `Receipt R-${receipt.id} was created, but the requests could not be linked. Do not create another remittance until this is checked. ${linkError.message}`
       );
-
-      setSubmitting(false);
-      return false;
+      await fetchData();
+      return;
     }
 
-    setRecords((previous) => [data, ...previous]);
-
-    setSuccessMessage(
-      "Library card lost request has been submitted successfully."
-    );
-
-    resetForm();
-    setSelectedStatus("Pending");
-    setSearchTerm("");
-    setSubmitting(false);
-
-    return true;
+    await fetchData();
+    notify(`Remittance R-${receipt.id} successfully recorded.`);
+    await viewReceipt(receipt);
   };
 
-  // SUBMIT FORM
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setErrorMessage("");
-    setSuccessMessage("");
+  const viewReceipt = async (receipt) => {
+    setSelectedReceipt(receipt);
+    setReceiptRecords([]);
+    setReceiptLoading(true);
 
-    const firstName = form.first_name.trim();
-    const lastName = form.last_name.trim();
+    const { data, error: detailError } = await supabase
+      .from(REQUESTS)
+      .select("*")
+      .eq("remittance_id", receipt.id)
+      .order("created_at", { ascending: true });
 
-    if (!firstName || !lastName) {
-      setErrorMessage(
-        "Please enter the patron's first name and last name."
-      );
-      return;
-    }
-
-    if (!form.grade.trim()) {
-      setErrorMessage("Please enter the grade.");
-      return;
-    }
-
-    if (!form.section.trim()) {
-      setErrorMessage("Please enter the section.");
-      return;
-    }
-
-    const lostCount = getLostCount(records, firstName, lastName);
-
-    if (lostCount >= 3) {
-      setPendingRequest({
-        ...form,
-        lostCount,
-      });
-
-      setShowConfirmModal(true);
-      return;
-    }
-
-    await insertRequest(form);
-  };
-
-  // CANCEL COORDINATOR CONFIRMATION
-  const handleCancelConfirmation = () => {
-    setShowConfirmModal(false);
-    setPendingRequest(null);
-  };
-
-  // APPROVE COORDINATOR CONFIRMATION
-  const handleApprovedConfirmation = async () => {
-    if (!pendingRequest) return;
-
-    const requestToSubmit = { ...pendingRequest };
-
-    setShowConfirmModal(false);
-    setPendingRequest(null);
-
-    await insertRequest(requestToSubmit);
-  };
-
-  // UPDATE REQUEST STATUS
-  const handleStatusChange = async (record, newStatus) => {
-    if (!record?.id) return;
-
-    setUpdatingId(record.id);
-    setErrorMessage("");
-    setSuccessMessage("");
-
-    const updateData = {
-      status: newStatus,
-    };
-
-    if (newStatus === "Claimed") {
-      updateData.claimed_at = new Date().toISOString();
-    }
-
-    if (newStatus !== "Claimed" && record.status === "Claimed") {
-      updateData.claimed_at = null;
-    }
-
-    const { data, error } = await supabase
-      .from("library_card_requests")
-      .update(updateData)
-      .eq("id", record.id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Error updating request:", error);
-
-      setErrorMessage(
-        `Unable to update the request: ${error.message || "Unknown error"}`
-      );
-
-      setUpdatingId(null);
-      return;
-    }
-
-    setRecords((previous) =>
-      previous.map((item) =>
-        item.id === record.id
-          ? {
-              ...item,
-              ...data,
-            }
-          : item
-      )
-    );
-
-    if (newStatus === "Claimed") {
-      setSuccessMessage(`${getFullName(record)} has been marked as claimed.`);
+    if (detailError) {
+      fail(detailError.message);
     } else {
-      setSuccessMessage(
-        `${getFullName(record)} status updated to ${newStatus}.`
-      );
+      setReceiptRecords(data || []);
     }
 
-    setUpdatingId(null);
+    setReceiptLoading(false);
   };
 
-  // STATUS TABS
-  const handleStatusTab = (status) => {
-    setSelectedStatus(status);
-    setSearchTerm("");
-  };
+  const totalRemitted = remittances.reduce(
+    (sum, item) => sum + Number(item.total_amount || 0),
+    0
+  );
 
-  // RENDER
+  const totalRemittedRequests = remittances.reduce(
+    (sum, item) => sum + Number(item.record_count || 0),
+    0
+  );
+
+  const RequestTable = ({ records, mode }) => (
+    <div className="lcr-table-scroll">
+      <table className="lcr-table">
+        <thead>
+          <tr>
+            <th>Date Requested</th>
+            <th>Full Name</th>
+            <th>Grade</th>
+            <th>Section</th>
+            <th>Payment</th>
+            {mode !== "pending" && <th>Claim</th>}
+            {mode === "pending" && <th>Printing</th>}
+            <th>Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {records.map((record) => (
+            <tr key={record.id}>
+              <td>{shortDate(record.created_at)}</td>
+              <td className="lcr-person">{record.full_name}</td>
+              <td>{record.grade}</td>
+              <td>{record.section}</td>
+              <td>
+                {record.paid_at ? (
+                  <span className="lcr-state lcr-state-paid">
+                    Paid · {shortDate(record.paid_at)}
+                  </span>
+                ) : (
+                  <button
+                    className="lcr-action lcr-action-dark"
+                    onClick={() => markPaid(record)}
+                  >
+                    Mark Paid
+                  </button>
+                )}
+              </td>
+
+              {mode !== "pending" && (
+                <td>
+                  {record.claimed_at ? (
+                    <span className="lcr-state lcr-state-claimed">
+                      Claimed · {shortDate(record.claimed_at)}
+                    </span>
+                  ) : (
+                    <button
+                      className="lcr-action lcr-action-light"
+                      onClick={() => markClaimed(record)}
+                    >
+                      Mark Claimed
+                    </button>
+                  )}
+                </td>
+              )}
+
+              {mode === "pending" && (
+                <td>
+                  <button
+                    className="lcr-action lcr-action-light"
+                    onClick={() => markPrinted(record)}
+                  >
+                    Mark Printed
+                  </button>
+                </td>
+              )}
+
+              <td>{money(record.amount || FEE)}</td>
+            </tr>
+          ))}
+
+          {records.length === 0 && (
+            <tr>
+              <td colSpan={mode === "pending" ? 7 : 7} className="lcr-empty">
+                No records in this table.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+
   return (
-    <div className="library-card-page">
-      {/* HEADER */}
-      <div className="library-card-header">
+    <main className="lcr-page">
+      <header className="lcr-header">
         <div>
-          <h1>Library Card Lost Request</h1>
-          <p>Manage lost library card requests and completed card claims.</p>
+          <h2>Library Card Management</h2>
+          <p>Student requests, printing, payment, claiming, and remittance.</p>
         </div>
-
-        <button
-          type="button"
-          className="library-card-refresh-button"
-          onClick={fetchRecords}
-          disabled={loading}
-        >
-          {loading ? "Refreshing..." : "Refresh"}
+        <button className="lcr-button lcr-button-light" onClick={fetchData}>
+          Refresh
         </button>
-      </div>
+      </header>
 
-      {/* ALERTS */}
-      {errorMessage && (
-        <div className="library-card-alert library-card-alert-error">
-          <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={() => setErrorMessage("")}
-            aria-label="Close error"
-          >
-            ×
-          </button>
-        </div>
-      )}
+      {notice && <div className="lcr-alert lcr-alert-success">{notice}</div>}
+      {error && <div className="lcr-alert lcr-alert-error">{error}</div>}
 
-      {successMessage && (
-        <div className="library-card-alert library-card-alert-success">
-          <span>{successMessage}</span>
-          <button
-            type="button"
-            onClick={() => setSuccessMessage("")}
-            aria-label="Close success"
-          >
-            ×
-          </button>
-        </div>
-      )}
+      <section className="lcr-overview">
+        <div><span>Total Requests</span><strong>{requests.length}</strong></div>
+        <div><span>Pending</span><strong>{requests.filter((r) => !isPrinted(r)).length}</strong></div>
+        <div><span>Ready to Claim</span><strong>{requests.filter((r) => isPrinted(r) && !isComplete(r)).length}</strong></div>
+        <div><span>Completed</span><strong>{requests.filter(isComplete).length}</strong></div>
+        <div><span>Unremitted Collection</span><strong>{money(unremittedTotal)}</strong></div>
+      </section>
 
-      {/* SUMMARY */}
-      <div className="library-card-summary">
-        <div className="library-card-summary-card">
-          <div className="library-card-summary-label">Pending</div>
-          <div className="library-card-summary-number">{pendingCount}</div>
-        </div>
-
-        <div className="library-card-summary-card">
-          <div className="library-card-summary-label">Printed</div>
-          <div className="library-card-summary-number">{printedCount}</div>
-        </div>
-
-        <div className="library-card-summary-card">
-          <div className="library-card-summary-label">Claimed</div>
-          <div className="library-card-summary-number">{claimedCount}</div>
-        </div>
-      </div>
-
-      {/* SUBMIT REQUEST */}
-      <section className="library-card-panel">
-        <div className="library-card-panel-header">
+      <section className="lcr-panel">
+        <div className="lcr-section-heading">
           <div>
-            <h2>Submit Lost Card Request</h2>
-            <p>Enter the patron information below.</p>
+            <h3>New Request</h3>
+            <p>Every new request starts in the Pending Requests table.</p>
+          </div>
+          <div className="lcr-fixed-fee">
+            <span>Fixed Card Fee</span>
+            <strong>{money(FEE)}</strong>
           </div>
         </div>
 
-        <form className="library-card-form" onSubmit={handleSubmit}>
-          <div className="library-card-form-grid">
-            <div className="library-card-form-group">
-              <label htmlFor="last_name">
-                Last Name <span>*</span>
-              </label>
-              <input
-                id="last_name"
-                name="last_name"
-                type="text"
-                value={form.last_name}
-                onChange={handleChange}
-                placeholder="Last name"
-                autoComplete="off"
-              />
-            </div>
+        <form className="lcr-form" onSubmit={addRequest}>
+          <label>
+            Full Name
+            <input
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Enter full name"
+            />
+          </label>
 
-            <div className="library-card-form-group">
-              <label htmlFor="first_name">
-                First Name <span>*</span>
-              </label>
-              <input
-                id="first_name"
-                name="first_name"
-                type="text"
-                value={form.first_name}
-                onChange={handleChange}
-                placeholder="First name"
-                autoComplete="off"
-              />
-            </div>
+          <label>
+            Grade
+            <select value={grade} onChange={(e) => setGrade(e.target.value)}>
+              <option value="">Select grade</option>
+              {GRADES.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
 
-            <div className="library-card-form-group">
-              <label htmlFor="middle_name">Middle Name</label>
-              <input
-                id="middle_name"
-                name="middle_name"
-                type="text"
-                value={form.middle_name}
-                onChange={handleChange}
-                placeholder="Middle name"
-                autoComplete="off"
-              />
-            </div>
+          <label>
+            Section
+            <input
+              value={section}
+              onChange={(e) => setSection(e.target.value)}
+              placeholder="Enter section"
+            />
+          </label>
 
-            <div className="library-card-form-group">
-              <label htmlFor="grade">
-                Grade <span>*</span>
-              </label>
-              <input
-                id="grade"
-                name="grade"
-                type="text"
-                value={form.grade}
-                onChange={handleChange}
-                placeholder="e.g. Grade 7"
-                autoComplete="off"
-              />
-            </div>
+          <label>
+            Amount
+            <input value={money(FEE)} readOnly />
+          </label>
 
-            <div className="library-card-form-group">
-              <label htmlFor="section">
-                Section <span>*</span>
-              </label>
-              <input
-                id="section"
-                name="section"
-                type="text"
-                value={form.section}
-                onChange={handleChange}
-                placeholder="Section"
-                autoComplete="off"
-              />
-            </div>
-
-            <div className="library-card-form-group">
-              <label htmlFor="patron_type">
-                Patron Type <span>*</span>
-              </label>
-              <select
-                id="patron_type"
-                name="patron_type"
-                value={form.patron_type}
-                onChange={handleChange}
-              >
-                <option value="Student">Student</option>
-                <option value="Faculty">Faculty</option>
-                <option value="NTP">NTP</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="library-card-form-actions">
-            <button
-              type="button"
-              className="library-card-clear-button"
-              onClick={resetForm}
-              disabled={submitting}
-            >
-              Clear
-            </button>
-
-            <button
-              type="submit"
-              className="library-card-submit-button"
-              disabled={submitting}
-            >
-              {submitting ? "Submitting..." : "Submit Request"}
-            </button>
-          </div>
+          <button className="lcr-button lcr-button-dark" disabled={saving}>
+            {saving ? "Saving..." : "Add Request"}
+          </button>
         </form>
       </section>
 
-      {/* STATUS MANAGEMENT */}
-      <section className="library-card-panel">
-        <div className="library-card-panel-header">
-          <div>
-            <h2>{selectedStatus} Requests</h2>
-            <p>
-              View all {selectedStatus.toLowerCase()} library card requests.
-            </p>
-          </div>
-        </div>
+      <nav className="lcr-tabs">
+        <button className={activeTab === "pending" ? "selected" : ""} onClick={() => setActiveTab("pending")}>
+          1. Pending Requests <span>{requests.filter((r) => !isPrinted(r)).length}</span>
+        </button>
+        <button className={activeTab === "ready" ? "selected" : ""} onClick={() => setActiveTab("ready")}>
+          2. Printed – Ready to Claim <span>{requests.filter((r) => isPrinted(r) && !isComplete(r)).length}</span>
+        </button>
+        <button className={activeTab === "completed" ? "selected" : ""} onClick={() => setActiveTab("completed")}>
+          3. Claimed and Paid <span>{requests.filter(isComplete).length}</span>
+        </button>
+        <button className={activeTab === "report" ? "selected" : ""} onClick={() => setActiveTab("report")}>
+          Paid Report
+        </button>
+        <button className={activeTab === "remittance" ? "selected" : ""} onClick={() => setActiveTab("remittance")}>
+          Remittance
+        </button>
+      </nav>
 
-        {/* STATUS TABS */}
-        <div className="library-card-status-tabs">
-          {STATUS_OPTIONS.map((status) => {
-            let count = 0;
+      {loading ? (
+        <section className="lcr-panel lcr-loading">Loading records...</section>
+      ) : (
+        <>
+          {["pending", "ready", "completed"].includes(activeTab) && (
+            <section className="lcr-panel">
+              <div className="lcr-section-heading">
+                <div>
+                  <h3>
+                    {activeTab === "pending" && "Pending Requests"}
+                    {activeTab === "ready" && "Printed – Ready to Claim"}
+                    {activeTab === "completed" && "Claimed and Paid"}
+                  </h3>
+                  <p>
+                    {activeTab === "pending" && "Mark payment and printing independently."}
+                    {activeTab === "ready" && "Mark payment and claiming independently."}
+                    {activeTab === "completed" && "All requests in this table are printed, paid, and claimed."}
+                  </p>
+                </div>
+                <span className="lcr-record-count">
+                  {activeTab === "pending" && pendingRecords.length}
+                  {activeTab === "ready" && readyRecords.length}
+                  {activeTab === "completed" && completedRecords.length} record(s)
+                </span>
+              </div>
 
-            if (status.value === "Pending") count = pendingCount;
-            if (status.value === "Printed") count = printedCount;
-            if (status.value === "Claimed") count = claimedCount;
+              <div className="lcr-toolbar">
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search name, grade, or section..."
+                />
+              </div>
 
-            return (
-              <button
-                key={status.value}
-                type="button"
-                className={`library-card-status-tab ${
-                  selectedStatus === status.value ? "active" : ""
-                }`}
-                onClick={() => handleStatusTab(status.value)}
-              >
-                <span>{status.label}</span>
-                <span className="library-card-tab-count">{count}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* SEARCH */}
-        <div className="library-card-table-toolbar">
-          <div className="library-card-search">
-            <span className="library-card-search-icon">🔍</span>
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search by name..."
-            />
-          </div>
-
-          <div className="library-card-showing">
-            Showing <strong>{displayedRecords.length}</strong>{" "}
-            {selectedStatus.toLowerCase()} record
-            {displayedRecords.length !== 1 ? "s" : ""}
-          </div>
-        </div>
-
-        {/* REQUEST TABLE */}
-        <div className="library-card-table-wrapper">
-          {loading ? (
-            <div className="library-card-empty">Loading requests...</div>
-          ) : displayedRecords.length === 0 ? (
-            <div className="library-card-empty">
-              <div className="library-card-empty-icon">✓</div>
-              <strong>No {selectedStatus.toLowerCase()} requests</strong>
-              <span>There are currently no records under this status.</span>
-            </div>
-          ) : (
-            <table className="library-card-table">
-              <thead>
-                <tr>
-                  <th>Patron Name</th>
-                  <th>Grade</th>
-                  <th>Section</th>
-                  <th>Patron Type</th>
-                  <th>Number of Lost</th>
-                  <th>Date Requested</th>
-                  {selectedStatus === "Claimed" && <th>Date Claimed</th>}
-                  <th>Status</th>
-                  {selectedStatus !== "Claimed" && <th>Action</th>}
-                </tr>
-              </thead>
-
-              <tbody>
-                {displayedRecords.map((record) => {
-                  const lostCount = getLostCount(
-                    records,
-                    record.first_name,
-                    record.last_name
-                  );
-
-                  const isUpdating = updatingId === record.id;
-
-                  return (
-                    <tr key={record.id}>
-                      <td>
-                        <div className="library-card-name">
-                          {getFullName(record)}
-                        </div>
-                      </td>
-
-                      <td>{record.grade || "—"}</td>
-                      <td>{record.section || "—"}</td>
-
-                      <td>
-                        <span className="library-card-patron-badge">
-                          {record.patron_type}
-                        </span>
-                      </td>
-
-                      <td>
-                        <span
-                          className={`library-card-lost-count ${
-                            lostCount >= 3
-                              ? "library-card-lost-count-warning"
-                              : ""
-                          }`}
-                        >
-                          {lostCount}
-                        </span>
-                      </td>
-
-                      <td>{formatDate(record.created_at)}</td>
-
-                      {selectedStatus === "Claimed" && (
-                        <td>
-                          <div className="library-card-claimed-date">
-                            <strong>{formatDate(record.claimed_at)}</strong>
-                            {record.claimed_at && (
-                              <small>
-                                {formatDateTime(record.claimed_at)}
-                              </small>
-                            )}
-                          </div>
-                        </td>
-                      )}
-
-                      <td>
-                        <span
-                          className={`library-card-status library-card-status-${String(
-                            record.status
-                          ).toLowerCase()}`}
-                        >
-                          {record.status}
-                        </span>
-                      </td>
-
-                      {selectedStatus !== "Claimed" && (
-                        <td>
-                          <div className="library-card-actions">
-                            {record.status === "Pending" && (
-                              <button
-                                type="button"
-                                className="library-card-action-button library-card-action-print"
-                                onClick={() =>
-                                  handleStatusChange(record, "Printed")
-                                }
-                                disabled={isUpdating}
-                              >
-                                {isUpdating ? "Updating..." : "Mark Printed"}
-                              </button>
-                            )}
-
-                            {record.status === "Printed" && (
-                              <button
-                                type="button"
-                                className="library-card-action-button library-card-action-claim"
-                                onClick={() =>
-                                  handleStatusChange(record, "Claimed")
-                                }
-                                disabled={isUpdating}
-                              >
-                                {isUpdating ? "Updating..." : "Mark Claimed"}
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+              {activeTab === "pending" && (
+                <RequestTable records={pendingRecords} mode="pending" />
+              )}
+              {activeTab === "ready" && (
+                <RequestTable records={readyRecords} mode="ready" />
+              )}
+              {activeTab === "completed" && (
+                <RequestTable records={completedRecords} mode="completed" />
+              )}
+            </section>
           )}
-        </div>
-      </section>
 
-      {/* COMPLETED RECORDS */}
-      <section className="library-card-panel library-card-completed-panel">
-        <div className="library-card-panel-header">
-          <div>
-            <h2>Completed Records</h2>
-            <p>
-              Historical records of library cards that have already been
-              claimed.
-            </p>
-          </div>
+          {activeTab === "report" && (
+            <section className="lcr-panel">
+              <div className="lcr-section-heading">
+                <div>
+                  <h3>All Paid Requests</h3>
+                  <p>Includes paid requests whether already remitted or not.</p>
+                </div>
+                <button
+                  className="lcr-button lcr-button-dark"
+                  onClick={exportPaidReport}
+                  disabled={!reportRecords.length}
+                >
+                  Export Paid Report PDF
+                </button>
+              </div>
 
-          <div className="library-card-completed-count">
-            {completedRecords.length} completed
-          </div>
-        </div>
+              <div className="lcr-report-total">
+                <div>
+                  <span>Number of Paid Requests</span>
+                  <strong>{reportRecords.length}</strong>
+                </div>
+                <div>
+                  <span>Total Paid Amount</span>
+                  <strong>{money(reportTotal)}</strong>
+                </div>
+              </div>
 
-        <div className="library-card-table-wrapper">
-          {loading ? (
-            <div className="library-card-empty">
-              Loading completed records...
-            </div>
-          ) : completedRecords.length === 0 ? (
-            <div className="library-card-empty">
-              <div className="library-card-empty-icon">✓</div>
-              <strong>No completed records</strong>
-              <span>Claimed library card requests will appear here.</span>
-            </div>
-          ) : (
-            <table className="library-card-table library-card-completed-table">
-              <thead>
-                <tr>
-                  <th>Patron Name</th>
-                  <th>Grade</th>
-                  <th>Section</th>
-                  <th>Patron Type</th>
-                  <th>Number of Lost</th>
-                  <th>Date Requested</th>
-                  <th>Date Claimed</th>
-                </tr>
-              </thead>
+              <div className="lcr-toolbar lcr-report-toolbar">
+                <input
+                  value={reportSearch}
+                  onChange={(e) => setReportSearch(e.target.value)}
+                  placeholder="Search name, grade, or section..."
+                />
+                <label>
+                  Paid From
+                  <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+                </label>
+                <label>
+                  Paid To
+                  <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+                </label>
+              </div>
 
-              <tbody>
-                {completedRecords.map((record) => {
-                  const lostCount = getLostCount(
-                    records,
-                    record.first_name,
-                    record.last_name
-                  );
-
-                  return (
-                    <tr key={record.id}>
-                      <td>
-                        <div className="library-card-name">
-                          {getFullName(record)}
-                        </div>
-                      </td>
-
-                      <td>{record.grade || "—"}</td>
-                      <td>{record.section || "—"}</td>
-
-                      <td>
-                        <span className="library-card-patron-badge">
-                          {record.patron_type}
-                        </span>
-                      </td>
-
-                      <td>
-                        <span
-                          className={`library-card-lost-count ${
-                            lostCount >= 3
-                              ? "library-card-lost-count-warning"
-                              : ""
-                          }`}
-                        >
-                          {lostCount}
-                        </span>
-                      </td>
-
-                      <td>{formatDate(record.created_at)}</td>
-
-                      <td>
-                        <div className="library-card-claimed-date">
-                          <strong>{formatDate(record.claimed_at)}</strong>
-                          {record.claimed_at && (
-                            <small>
-                              {formatDateTime(record.claimed_at)}
-                            </small>
-                          )}
-                        </div>
-                      </td>
+              <div className="lcr-table-scroll">
+                <table className="lcr-table">
+                  <thead>
+                    <tr>
+                      <th>Date Paid</th>
+                      <th>Full Name</th>
+                      <th>Grade</th>
+                      <th>Section</th>
+                      <th>Date Claimed</th>
+                      <th>Remittance</th>
+                      <th>Amount</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    {reportRecords.map((record) => (
+                      <tr key={record.id}>
+                        <td>{fullDate(record.paid_at)}</td>
+                        <td className="lcr-person">{record.full_name}</td>
+                        <td>{record.grade}</td>
+                        <td>{record.section}</td>
+                        <td>{shortDate(record.claimed_at)}</td>
+                        <td>{record.remittance_id ? `R-${record.remittance_id}` : "Not remitted"}</td>
+                        <td>{money(record.amount || FEE)}</td>
+                      </tr>
+                    ))}
+                    {!reportRecords.length && (
+                      <tr><td colSpan="7" className="lcr-empty">No paid records found.</td></tr>
+                    )}
+                  </tbody>
+                  {reportRecords.length > 0 && (
+                    <tfoot>
+                      <tr>
+                        <td colSpan="6">TOTAL</td>
+                        <td>{money(reportTotal)}</td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            </section>
           )}
-        </div>
-      </section>
 
-      {/* COORDINATOR CONFIRMATION MODAL */}
-      {showConfirmModal && pendingRequest && (
-        <div className="library-card-modal-overlay">
-          <div
-            className="library-card-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="library-card-warning-title"
-          >
-            <div className="library-card-modal-icon">!</div>
+          {activeTab === "remittance" && (
+            <>
+              <section className="lcr-panel">
+                <div className="lcr-section-heading">
+                  <div>
+                    <h3>Current Collection</h3>
+                    <p>Only paid requests that have not yet been remitted are counted here.</p>
+                  </div>
+                </div>
 
-            <h2 id="library-card-warning-title">
-              Coordinator Confirmation Required
-            </h2>
+                <div className="lcr-remittance-current">
+                  <div>
+                    <span>Paid Requests to Remit</span>
+                    <strong>{unremittedRecords.length}</strong>
+                  </div>
+                  <div>
+                    <span>Current Collection</span>
+                    <strong>{money(unremittedTotal)}</strong>
+                  </div>
+                  <button
+                    className="lcr-button lcr-button-dark"
+                    onClick={createRemittance}
+                    disabled={saving || !unremittedRecords.length}
+                  >
+                    {saving ? "Processing..." : "Remit Collection"}
+                  </button>
+                </div>
+              </section>
 
-            <p className="library-card-modal-message">
-              The patron already lost{" "}
-              <strong>{pendingRequest.lostCount} cards</strong>.
-            </p>
+              <section className="lcr-panel">
+                <div className="lcr-section-heading">
+                  <div>
+                    <h3>Remittance History</h3>
+                    <p>Each remittance is saved as a separate historical receipt.</p>
+                  </div>
+                  <button
+                    className="lcr-button lcr-button-light"
+                    onClick={exportRemittanceHistory}
+                    disabled={!remittances.length}
+                  >
+                    Export History PDF
+                  </button>
+                </div>
 
-            <p className="library-card-modal-warning">
-              The patron already lost 3 cards. Confirm first to the coordinator
-              before proceeding.
-            </p>
+                <div className="lcr-table-scroll">
+                  <table className="lcr-table">
+                    <thead>
+                      <tr>
+                        <th>Receipt No.</th>
+                        <th>Date Remitted</th>
+                        <th>Number of Requests</th>
+                        <th>Total Amount</th>
+                        <th>Receipt</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {remittances.map((item) => (
+                        <tr key={item.id}>
+                          <td className="lcr-person">R-{item.id}</td>
+                          <td>{fullDate(item.remitted_at)}</td>
+                          <td>{item.record_count}</td>
+                          <td>{money(item.total_amount)}</td>
+                          <td>
+                            <button
+                              className="lcr-action lcr-action-light"
+                              onClick={() => viewReceipt(item)}
+                            >
+                              View Receipt
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {!remittances.length && (
+                        <tr><td colSpan="5" className="lcr-empty">No remittance history yet.</td></tr>
+                      )}
+                    </tbody>
+                    {remittances.length > 0 && (
+                      <tfoot>
+                        <tr>
+                          <td colSpan="2">TOTAL REMITTED</td>
+                          <td>{totalRemittedRequests}</td>
+                          <td>{money(totalRemitted)}</td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </section>
+            </>
+          )}
+        </>
+      )}
 
-            <div className="library-card-modal-person">
-              <strong>
-                {pendingRequest.last_name}, {pendingRequest.first_name}
-                {pendingRequest.middle_name
-                  ? ` ${pendingRequest.middle_name}`
-                  : ""}
-              </strong>
+      {selectedReceipt && (
+        <div className="lcr-modal-backdrop" onClick={() => setSelectedReceipt(null)}>
+          <div className="lcr-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="lcr-receipt">
+              <div className="lcr-receipt-heading">
+                <h2>HOLY FAMILY ACADEMY</h2>
+                <p>LIBRARY CARD COLLECTION</p>
+                <strong>REMITTANCE RECEIPT</strong>
+              </div>
 
-              <span>
-                {pendingRequest.patron_type} • {pendingRequest.grade} •{" "}
-                {pendingRequest.section}
-              </span>
+              <div className="lcr-receipt-info">
+                <div><span>Receipt Number</span><strong>R-{selectedReceipt.id}</strong></div>
+                <div><span>Date Remitted</span><strong>{fullDate(selectedReceipt.remitted_at)}</strong></div>
+                <div><span>Number of Requests</span><strong>{selectedReceipt.record_count}</strong></div>
+              </div>
+
+              <h4>Collection Details</h4>
+
+              {receiptLoading ? (
+                <p className="lcr-empty">Loading receipt...</p>
+              ) : (
+                <div className="lcr-table-scroll">
+                  <table className="lcr-table">
+                    <thead>
+                      <tr><th>Full Name</th><th>Grade / Section</th><th>Amount</th></tr>
+                    </thead>
+                    <tbody>
+                      {receiptRecords.map((record) => (
+                        <tr key={record.id}>
+                          <td>{record.full_name}</td>
+                          <td>{record.grade} / {record.section}</td>
+                          <td>{money(record.amount || FEE)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="lcr-receipt-total">
+                <span>TOTAL REMITTED</span>
+                <strong>{money(selectedReceipt.total_amount)}</strong>
+              </div>
+
+              <div className="lcr-receipt-signatures">
+                <span>Prepared by: ____________________</span>
+                <span>Received by: ____________________</span>
+              </div>
+              <p className="lcr-receipt-thanks">Thank you.</p>
             </div>
 
-            <div className="library-card-modal-actions">
+            <div className="lcr-modal-actions">
               <button
-                type="button"
-                className="library-card-modal-cancel"
-                onClick={handleCancelConfirmation}
-                disabled={submitting}
+                className="lcr-button lcr-button-dark"
+                disabled={receiptLoading}
+                onClick={() => exportReceiptPDF(selectedReceipt, receiptRecords)}
               >
-                Cancel Request
+                Export Receipt PDF
               </button>
-
-              <button
-                type="button"
-                className="library-card-modal-approve"
-                onClick={handleApprovedConfirmation}
-                disabled={submitting}
-              >
-                {submitting ? "Processing..." : "Approved / Proceed"}
+              <button className="lcr-button lcr-button-light" onClick={() => setSelectedReceipt(null)}>
+                Close
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

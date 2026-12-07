@@ -13,24 +13,28 @@ import RecordsData from "./RecordsData";
 
 const ADMIN_USERNAME = "libraryadmin";
 const ADMIN_PASSWORD = "localhost";
+const ITEMS_PER_PAGE = 15;
 
 // ==========================================
-// CLEAN NAME
+// FORMAT UID
 // ==========================================
 
-function cleanName(value) {
-  if (!value) return "N/A";
+function formatUID(value) {
+  if (value === null || value === undefined || value === "") {
+    return "N/A";
+  }
 
-  return String(value)
-    .replace(/[.,;:'"`!?()[\]{}<>/\\|@#$%^&*_+=~`-]/g, " ")
-    .replace(/[^\p{L}\p{N}\s]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toUpperCase();
+  return String(value).trim().toUpperCase();
+}
+
+function normalizeUID(value) {
+  return String(value || "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toLowerCase();
 }
 
 // ==========================================
-// CLEAN GRADE
+// FORMAT GRADE
 // ==========================================
 
 function cleanGrade(value) {
@@ -38,7 +42,6 @@ function cleanGrade(value) {
 
   return String(value)
     .replace(/[.,;:'"`!?()[\]{}<>/\\|@#$%^&*_+=~`-]/g, " ")
-    .replace(/[^\p{L}\p{N}\s]/gu, "")
     .replace(/\s+/g, " ")
     .trim()
     .toUpperCase();
@@ -49,10 +52,7 @@ function cleanGrade(value) {
 // ==========================================
 
 export default function AdminControl() {
-  // ==========================================
   // LOGIN
-  // ==========================================
-
   const [isLoggedIn, setIsLoggedIn] = useState(
     sessionStorage.getItem("libraryAdminLoggedIn") === "true"
   );
@@ -68,61 +68,44 @@ export default function AdminControl() {
       username === ADMIN_USERNAME &&
       password === ADMIN_PASSWORD
     ) {
-      sessionStorage.setItem(
-        "libraryAdminLoggedIn",
-        "true"
-      );
-
+      sessionStorage.setItem("libraryAdminLoggedIn", "true");
       setIsLoggedIn(true);
       setUsername("");
       setPassword("");
       setLoginError("");
     } else {
-      setLoginError("Our system is temporarily unavailable as we undergo maintenance and transition to a localhost environment to enhance data security, improve system stability, and ensure better protection of information.");
+      setLoginError(
+        "Our system is temporarily unavailable as we undergo maintenance and transition to a localhost environment to enhance data security, improve system stability, and ensure better protection of information."
+      );
     }
   }
 
   function handleLogout() {
     sessionStorage.removeItem("libraryAdminLoggedIn");
-
     setIsLoggedIn(false);
     setUsername("");
     setPassword("");
     setLoginError("");
   }
 
-  // ==========================================
-  // ACTIVE SECTION
-  // ==========================================
-
+  // ACTIVE PAGE
   const [activePage, setActivePage] = useState("records");
 
-  // ==========================================
   // DATA
-  // ==========================================
-
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // ==========================================
   // FILTERS
-  // ==========================================
-
   const [search, setSearch] = useState("");
   const [gradeFilter, setGradeFilter] = useState("All");
   const [monthFilter, setMonthFilter] = useState("All");
   const [yearFilter, setYearFilter] = useState("All");
 
-  // ==========================================
   // PAGINATION
-  // ==========================================
-
   const [currentPage, setCurrentPage] = useState(1);
 
-  const itemsPerPage = 15;
-
   // ==========================================
-  // FETCH ALL DATA FROM SUPABASE
+  // FETCH RECORDS
   // ==========================================
 
   useEffect(() => {
@@ -143,31 +126,21 @@ export default function AdminControl() {
         const { data, error } = await supabase
           .from("logs")
           .select("*")
-          .order("session_in", {
-            ascending: false,
-          })
+          .order("session_in", { ascending: false })
           .range(from, from + pageSize - 1);
 
-        if (error) {
-          console.error("Error fetching logs:", error);
-          setLogs([]);
-          return;
-        }
+        if (error) throw error;
 
         allLogs = allLogs.concat(data || []);
 
-        if (!data || data.length < pageSize) {
-          break;
-        }
+        if (!data || data.length < pageSize) break;
 
         from += pageSize;
       }
 
       setLogs(allLogs);
-
-      console.log("Total logs fetched:", allLogs.length);
     } catch (error) {
-      console.error("Unexpected error fetching logs:", error);
+      console.error("Error fetching records:", error);
       setLogs([]);
     } finally {
       setLoading(false);
@@ -182,31 +155,26 @@ export default function AdminControl() {
     const years = new Set();
 
     logs.forEach((log) => {
-      const dateValue = log.session_in || log.created_at;
+      const date = new Date(log.session_in || log.created_at);
 
-      if (!dateValue) return;
-
-      const date = new Date(dateValue);
-
-      if (isNaN(date.getTime())) return;
-
-      years.add(date.getFullYear());
+      if (!isNaN(date.getTime())) {
+        years.add(date.getFullYear());
+      }
     });
 
     return Array.from(years).sort((a, b) => b - a);
   }, [logs]);
 
   // ==========================================
-  // FILTER LOGS
+  // FILTER RECORDS
   // ==========================================
 
   const filteredLogs = useMemo(() => {
+    const searchText = normalizeUID(search);
+
     return logs.filter((log) => {
-      const studentName = cleanName(log.fullname).toLowerCase();
-
-      const searchText = search.toLowerCase().trim();
-
-      const matchesSearch = studentName.includes(searchText);
+      const uid = normalizeUID(log.fullname);
+      const matchesSearch = uid.includes(searchText);
 
       const matchesGrade =
         gradeFilter === "All" ||
@@ -223,15 +191,12 @@ export default function AdminControl() {
 
         if (isNaN(date.getTime())) return false;
 
-        const month = date.getMonth() + 1;
-        const year = date.getFullYear();
-
         if (monthFilter !== "All") {
-          matchesMonth = month === Number(monthFilter);
+          matchesMonth = date.getMonth() + 1 === Number(monthFilter);
         }
 
         if (yearFilter !== "All") {
-          matchesYear = year === Number(yearFilter);
+          matchesYear = date.getFullYear() === Number(yearFilter);
         }
       } else if (monthFilter !== "All" || yearFilter !== "All") {
         return false;
@@ -244,28 +209,19 @@ export default function AdminControl() {
         matchesYear
       );
     });
-  }, [
-    logs,
-    search,
-    gradeFilter,
-    monthFilter,
-    yearFilter,
-  ]);
+  }, [logs, search, gradeFilter, monthFilter, yearFilter]);
 
   // ==========================================
   // PAGINATION
   // ==========================================
 
   const totalPages =
-    Math.ceil(filteredLogs.length / itemsPerPage) || 1;
+    Math.ceil(filteredLogs.length / ITEMS_PER_PAGE) || 1;
 
   const currentTableData = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
 
-    return filteredLogs.slice(
-      start,
-      start + itemsPerPage
-    );
+    return filteredLogs.slice(start, start + ITEMS_PER_PAGE);
   }, [filteredLogs, currentPage]);
 
   useEffect(() => {
@@ -279,10 +235,6 @@ export default function AdminControl() {
       setCurrentPage(page);
     }
   }
-
-  // ==========================================
-  // FILTER HANDLER
-  // ==========================================
 
   function updateFilter(setter, value) {
     setter(value);
@@ -303,27 +255,21 @@ export default function AdminControl() {
 
   const analytics = useMemo(() => {
     const today = new Date();
-
     let todayCount = 0;
     let monthCount = 0;
-
     const hourlyUsage = {};
 
     logs.forEach((log) => {
       const dateValue = log.session_in || log.created_at;
-
       if (!dateValue) return;
 
       const date = new Date(dateValue);
-
       if (isNaN(date.getTime())) return;
 
-      // TODAY
       if (date.toDateString() === today.toDateString()) {
         todayCount++;
       }
 
-      // THIS MONTH
       if (
         date.getMonth() === today.getMonth() &&
         date.getFullYear() === today.getFullYear()
@@ -331,9 +277,7 @@ export default function AdminControl() {
         monthCount++;
       }
 
-      // PEAK HOUR
       const hour = date.getHours();
-
       hourlyUsage[hour] = (hourlyUsage[hour] || 0) + 1;
     });
 
@@ -350,18 +294,15 @@ export default function AdminControl() {
     let peakText = "N/A";
 
     if (peakHour !== null) {
-      const startHour =
-        peakHour % 12 === 0 ? 12 : peakHour % 12;
+      const endHour = (peakHour + 1) % 24;
 
-      const endHourValue = (peakHour + 1) % 24;
+      const formatHour = (hour) => {
+        const displayHour = hour % 12 || 12;
+        const period = hour >= 12 ? "PM" : "AM";
+        return `${displayHour}:00 ${period}`;
+      };
 
-      const endHour =
-        endHourValue % 12 === 0 ? 12 : endHourValue % 12;
-
-      const startPeriod = peakHour >= 12 ? "PM" : "AM";
-      const endPeriod = endHourValue >= 12 ? "PM" : "AM";
-
-      peakText = `${startHour}:00 ${startPeriod} - ${endHour}:00 ${endPeriod}`;
+      peakText = `${formatHour(peakHour)} - ${formatHour(endHour)}`;
     }
 
     return {
@@ -375,14 +316,13 @@ export default function AdminControl() {
   }, [logs, filteredLogs]);
 
   // ==========================================
-  // DATE FORMAT
+  // DATE AND TIME FORMATTING
   // ==========================================
 
   function formatDate(value) {
     if (!value) return "-";
 
     const date = new Date(value);
-
     if (isNaN(date.getTime())) return "-";
 
     return date.toLocaleDateString("en-PH", {
@@ -392,15 +332,10 @@ export default function AdminControl() {
     });
   }
 
-  // ==========================================
-  // TIME FORMAT
-  // ==========================================
-
   function formatTime(value) {
     if (!value) return "-";
 
     const date = new Date(value);
-
     if (isNaN(date.getTime())) return "-";
 
     return date.toLocaleTimeString("en-PH", {
@@ -424,7 +359,7 @@ export default function AdminControl() {
       const sessionIn = log.session_in || log.created_at;
 
       return {
-        "Student Name": cleanName(log.fullname),
+        UID: formatUID(log.fullname),
         Grade: cleanGrade(log.grade),
         Date: formatDate(sessionIn),
         "Session In": formatTime(sessionIn),
@@ -433,7 +368,6 @@ export default function AdminControl() {
     });
 
     const worksheet = XLSX.utils.json_to_sheet(data);
-
     const workbook = XLSX.utils.book_new();
 
     XLSX.utils.book_append_sheet(
@@ -442,10 +376,7 @@ export default function AdminControl() {
       "Usage Logs"
     );
 
-    XLSX.writeFile(
-      workbook,
-      "Internet_Research_Logs.xlsx"
-    );
+    XLSX.writeFile(workbook, "Internet_Research_Logs.xlsx");
   }
 
   // ==========================================
@@ -458,42 +389,21 @@ export default function AdminControl() {
       return;
     }
 
-    function toTitleCase(value) {
-      if (!value) return "N/A";
-
-      return cleanName(value)
-        .toLowerCase()
-        .replace(/\b\p{L}/gu, (letter) =>
-          letter.toUpperCase()
-        );
-    }
-
     const doc = new jsPDF({
-      orientation: "landscape",
+      orientation: "portrait",
       unit: "mm",
-      format: "a4",
+      format: "letter",
+      compress: true,
     });
 
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
-
-    // ==========================================
-    // DATE PARAMETERS
-    // ==========================================
+    const margin = 16;
 
     const monthNames = [
-      "January",
-      "February",
-      "March",
-      "April",
-      "May",
-      "June",
-      "July",
-      "August",
-      "September",
-      "October",
-      "November",
-      "December",
+      "January", "February", "March", "April",
+      "May", "June", "July", "August",
+      "September", "October", "November", "December",
     ];
 
     const selectedMonth =
@@ -507,14 +417,11 @@ export default function AdminControl() {
     const selectedGrade =
       gradeFilter === "All" ? "All Grades" : gradeFilter;
 
-    // ==========================================
-    // DATE COVERAGE
-    // ==========================================
-
+    // DATE RANGE
     const recordDates = filteredLogs
       .map((log) => log.session_in || log.created_at)
       .filter(Boolean)
-      .map((date) => new Date(date))
+      .map((value) => new Date(value))
       .filter((date) => !isNaN(date.getTime()))
       .sort((a, b) => a - b);
 
@@ -542,27 +449,52 @@ export default function AdminControl() {
     });
 
     // ==========================================
-    // REPORT HEADER
+    // FIRST PAGE HEADER
     // ==========================================
 
     doc.setTextColor(30, 30, 30);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
 
-    doc.text("HOLY FAMILY ACADEMY", pageWidth / 2, 10, {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text("Holy Family Academy", pageWidth / 2, 10, {
       align: "center",
     });
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-
-    doc.text("Internet & Research Section", pageWidth / 2, 15, {
+    doc.setFontSize(11);
+    doc.text("Angeles City", pageWidth / 2, 15, {
       align: "center",
     });
 
-    doc.setDrawColor(190, 190, 190);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text(
+      "INTERNET AND RESEARCH SECTION",
+      pageWidth / 2,
+      23,
+      { align: "center" }
+    );
+
+    doc.setFontSize(10);
+    doc.text(
+      "REGISTERED COMPUTER USAGE RECORDS",
+      pageWidth / 2,
+      29,
+      { align: "center" }
+    );
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text(
+      `Reporting Period: ${dateRange}`,
+      pageWidth / 2,
+      35,
+      { align: "center" }
+    );
+
+    doc.setDrawColor(160, 160, 160);
     doc.setLineWidth(0.2);
-    doc.line(8, 18, pageWidth - 8, 18);
+    doc.line(margin, 40, pageWidth - margin, 40);
 
     // ==========================================
     // REPORT PARAMETERS
@@ -571,25 +503,21 @@ export default function AdminControl() {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     doc.setTextColor(40, 40, 40);
-
-    doc.text("RECORD PARAMETERS", 8, 23);
+    doc.text("RECORD PARAMETERS", margin, 46);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7);
 
-    doc.text(`Date Range: ${dateRange}`, 8, 28);
-    doc.text(`Month: ${selectedMonth}`, 85, 28);
-    doc.text(`Year: ${selectedYear}`, 150, 28);
+    doc.text(`Date Range: ${dateRange}`, margin, 51);
+    doc.text(`Month: ${selectedMonth}`, 85, 51);
+    doc.text(`Year: ${selectedYear}`, 145, 51);
 
-    doc.text(`Grade: ${selectedGrade}`, 8, 33);
-    doc.text(`Total Records: ${filteredLogs.length}`, 85, 33);
-    doc.text(`Peak Usage: ${analytics.peakText}`, 150, 33);
+    doc.text(`Grade: ${selectedGrade}`, margin, 56);
+    doc.text(`Total Records: ${filteredLogs.length}`, 85, 56);
+    doc.text(`Peak Usage: ${analytics.peakText}`, 145, 56);
 
     doc.setTextColor(110, 110, 110);
-
-    doc.text(`Generated: ${exportDate}`, pageWidth - 8, 33, {
-      align: "right",
-    });
+    doc.text(`Generated: ${exportDate}`, margin, 61);
 
     // ==========================================
     // TABLE DATA
@@ -600,7 +528,7 @@ export default function AdminControl() {
 
       return [
         index + 1,
-        toTitleCase(log.fullname),
+        formatUID(log.fullname),
         cleanGrade(log.grade),
         formatDate(sessionIn),
         formatTime(sessionIn),
@@ -609,15 +537,17 @@ export default function AdminControl() {
     });
 
     // ==========================================
-    // PDF TABLE
+    // TABLE
     // ==========================================
 
     autoTable(doc, {
-      startY: 38,
+      // First page starts below the report header.
+      // startY only controls the initial table position.
+      startY: 67,
 
       head: [[
-        "#",
-        "Student Name",
+        "No.",
+        "UID",
         "Grade",
         "Date",
         "Session In",
@@ -625,106 +555,100 @@ export default function AdminControl() {
       ]],
 
       body: tableData,
-
       theme: "grid",
 
+      // IMPORTANT:
+      // Continuation pages use a smaller top margin.
+      // This prevents excessive blank space on page 2 onwards.
       margin: {
-        top: 8,
-        left: 12,
-        right: 8,
-        bottom: 12,
+        top: 12,
+        left: margin,
+        right: margin,
+        bottom: 18,
       },
 
       styles: {
         font: "helvetica",
-        fontSize: 8,
-        cellPadding: 1,
+        fontSize: 7,
+        cellPadding: 2,
         textColor: [0, 0, 0],
-        lineColor: [220, 220, 220],
-        lineWidth: 0.1,
+        lineColor: [180, 180, 180],
+        lineWidth: 0.2,
         valign: "middle",
         overflow: "ellipsize",
-        minCellHeight: 5,
+        minCellHeight: 6,
       },
 
       headStyles: {
         fillColor: [235, 240, 245],
         textColor: [0, 0, 0],
         fontStyle: "bold",
-        fontSize: 9,
-        cellPadding: 1.5,
-        lineColor: [200, 205, 210],
-        lineWidth: 0.1,
+        fontSize: 7,
+        cellPadding: 2,
+        lineColor: [130, 130, 130],
+        lineWidth: 0.2,
         halign: "center",
       },
 
-      bodyStyles: {
-        fillColor: [255, 255, 255],
-      },
-
       alternateRowStyles: {
-        fillColor: [248, 249, 250],
+        fillColor: [248, 248, 248],
       },
 
       columnStyles: {
-        0: {
-          cellWidth: 10,
-          halign: "center",
-        },
-        1: {
-          cellWidth: 95,
-          halign: "left",
-        },
-        2: {
-          cellWidth: 30,
-          halign: "center",
-        },
-        3: {
-          cellWidth: 45,
-          halign: "center",
-        },
-        4: {
-          cellWidth: 40,
-          halign: "center",
-        },
-        5: {
-          cellWidth: 40,
-          halign: "center",
-        },
+        0: { cellWidth: 10, halign: "center" },
+        1: { cellWidth: 38, halign: "center", fontStyle: "bold" },
+        2: { cellWidth: 25, halign: "center" },
+        3: { cellWidth: 33, halign: "center" },
+        4: { cellWidth: 31, halign: "center" },
+        5: { cellWidth: 31, halign: "center" },
       },
 
       showHead: "everyPage",
+      rowPageBreak: "avoid",
+
+      // ==========================================
+      // FOOTER ON EVERY PAGE
+      // ==========================================
 
       didDrawPage: () => {
         const pageNumber =
           doc.internal.getCurrentPageInfo().pageNumber;
 
-        const pageCount = doc.internal.getNumberOfPages();
+        doc.setDrawColor(180, 180, 180);
+        doc.setLineWidth(0.2);
+
+        doc.line(
+          margin,
+          pageHeight - 14,
+          pageWidth - margin,
+          pageHeight - 14
+        );
 
         doc.setFont("helvetica", "normal");
         doc.setFontSize(7);
-        doc.setTextColor(120, 120, 120);
+        doc.setTextColor(100, 100, 100);
 
         doc.text(
-          `Internet & Research Records | Page ${pageNumber} of ${pageCount}`,
-          pageWidth - 8,
-          pageHeight - 5,
-          {
-            align: "right",
-          }
+          "Holy Family Academy | Grade School IMC",
+          margin,
+          pageHeight - 9
+        );
+
+        doc.text(
+          `Page ${pageNumber} of ${doc.internal.getNumberOfPages()}`,
+          pageWidth - margin,
+          pageHeight - 9,
+          { align: "right" }
         );
       },
     });
 
-    // ==========================================
     // SAVE PDF
-    // ==========================================
-
     doc.save("Internet_Research_Report.pdf");
   }
 
   // ==========================================
-  // SIDEBAR MENU ITEM CLASS
+  // SIDEBAR MENU CLASS
   // ==========================================
 
   function menuClass(page) {
@@ -797,8 +721,6 @@ export default function AdminControl() {
 
   return (
     <div className="admin-panel">
-      {/* SIDEBAR */}
-
       <aside className="admin-sidebar">
         <div className="sidebar-brand">
           <h1>Admin Panel</h1>
@@ -807,13 +729,11 @@ export default function AdminControl() {
 
         <div className="side-peak">
           <span>Peak Usage</span>
-
           <strong>{analytics.peakText}</strong>
-
           <small>{analytics.peakCount} records</small>
         </div>
 
-        <div className="sidebar-menu">
+        <nav className="sidebar-menu">
           <button
             type="button"
             className={menuClass("records")}
@@ -853,14 +773,10 @@ export default function AdminControl() {
           >
             Library Card Lost Request
           </button>
-        </div>
-
-        {/* ANALYTICS */}
+        </nav>
 
         <div className="sidebar-analytics">
-          <div className="menu-title">
-            ANALYTICS
-          </div>
+          <div className="menu-title">Analytics</div>
 
           <div className="side-stat">
             <span>Total</span>
@@ -883,8 +799,6 @@ export default function AdminControl() {
           </div>
         </div>
 
-        {/* LOGOUT */}
-
         <div className="sidebar-logout">
           <button
             type="button"
@@ -896,37 +810,24 @@ export default function AdminControl() {
         </div>
       </aside>
 
-      {/* MAIN CONTENT */}
-
       <main className="admin-content">
-        {/* RECORDS */}
-
         {activePage === "records" && (
           <>
-            {/* TOP BAR */}
-
             <div className="top-bar">
               <div className="breadcrumb">
-                Home
-                <span>/</span>
-                Records
+                Home <span>/</span> Records
               </div>
 
               <div className="result-count">
-                Results{" "}
-                <strong>{filteredLogs.length}</strong>
+                Results <strong>{filteredLogs.length}</strong>
               </div>
             </div>
 
-            {/* FILTER BAR */}
-
             <div className="control-bar">
-              {/* SEARCH */}
-
               <div className="search-box">
                 <input
                   type="text"
-                  placeholder="Search student name"
+                  placeholder="Search UID"
                   value={search}
                   onChange={(e) =>
                     updateFilter(setSearch, e.target.value)
@@ -940,8 +841,6 @@ export default function AdminControl() {
                   Search
                 </button>
               </div>
-
-              {/* GRADE */}
 
               <select
                 value={gradeFilter}
@@ -962,8 +861,6 @@ export default function AdminControl() {
                 </option>
               </select>
 
-              {/* MONTH */}
-
               <select
                 value={monthFilter}
                 onChange={(e) =>
@@ -971,21 +868,26 @@ export default function AdminControl() {
                 }
               >
                 <option value="All">All Months</option>
-                <option value="1">January</option>
-                <option value="2">February</option>
-                <option value="3">March</option>
-                <option value="4">April</option>
-                <option value="5">May</option>
-                <option value="6">June</option>
-                <option value="7">July</option>
-                <option value="8">August</option>
-                <option value="9">September</option>
-                <option value="10">October</option>
-                <option value="11">November</option>
-                <option value="12">December</option>
-              </select>
 
-              {/* YEAR */}
+                {[
+                  "January",
+                  "February",
+                  "March",
+                  "April",
+                  "May",
+                  "June",
+                  "July",
+                  "August",
+                  "September",
+                  "October",
+                  "November",
+                  "December",
+                ].map((month, index) => (
+                  <option key={month} value={index + 1}>
+                    {month}
+                  </option>
+                ))}
+              </select>
 
               <select
                 value={yearFilter}
@@ -1002,8 +904,6 @@ export default function AdminControl() {
                 ))}
               </select>
 
-              {/* RESET */}
-
               <button
                 type="button"
                 className="reset-button"
@@ -1014,18 +914,14 @@ export default function AdminControl() {
 
               <div className="control-spacer" />
 
-              {/* REFRESH */}
-
               <button
                 type="button"
                 className="action-button"
                 onClick={fetchLogs}
                 disabled={loading}
               >
-                {loading ? "Loading" : "Refresh"}
+                {loading ? "Loading..." : "Refresh"}
               </button>
-
-              {/* EXCEL */}
 
               <button
                 type="button"
@@ -1034,8 +930,6 @@ export default function AdminControl() {
               >
                 Excel
               </button>
-
-              {/* PDF */}
 
               <button
                 type="button"
@@ -1046,14 +940,12 @@ export default function AdminControl() {
               </button>
             </div>
 
-            {/* RECORDS TABLE */}
-
             <div className="records-table">
               <table>
                 <thead>
                   <tr>
                     <th className="number-column">#</th>
-                    <th>Student Name</th>
+                    <th>UID</th>
                     <th>Grade</th>
                     <th>Date</th>
                     <th>Session In</th>
@@ -1080,22 +972,17 @@ export default function AdminControl() {
                         log.session_in || log.created_at;
 
                       return (
-                        <tr key={log.id}>
+                        <tr
+                          key={log.id || `${log.fullname}-${index}`}
+                        >
                           <td className="number-column">
-                            {(currentPage - 1) * itemsPerPage +
+                            {(currentPage - 1) * ITEMS_PER_PAGE +
                               index +
                               1}
                           </td>
 
-                          <td
-                            className="name-cell"
-                            style={{
-                              color: "#000000",
-                              textTransform: "uppercase",
-                              fontWeight: "500",
-                            }}
-                          >
-                            {cleanName(log.fullname)}
+                          <td className="uid-cell">
+                            {formatUID(log.fullname)}
                           </td>
 
                           <td>
@@ -1120,8 +1007,6 @@ export default function AdminControl() {
                 </tbody>
               </table>
             </div>
-
-            {/* PAGINATION */}
 
             <div className="table-footer">
               <div className="pagination">
@@ -1168,12 +1053,12 @@ export default function AdminControl() {
                 <strong>
                   {filteredLogs.length === 0
                     ? 0
-                    : (currentPage - 1) * itemsPerPage + 1}
+                    : (currentPage - 1) * ITEMS_PER_PAGE + 1}
                 </strong>
                 {" - "}
                 <strong>
                   {Math.min(
-                    currentPage * itemsPerPage,
+                    currentPage * ITEMS_PER_PAGE,
                     filteredLogs.length
                   )}
                 </strong>
@@ -1184,15 +1069,11 @@ export default function AdminControl() {
           </>
         )}
 
-        {/* USAGE */}
-
         {activePage === "usage" && (
           <div className="embedded-page">
             <Purpose />
           </div>
         )}
-
-        {/* LIBRARY CARD LOST */}
 
         {activePage === "library-card-lost" && (
           <div className="embedded-page">
@@ -1200,15 +1081,11 @@ export default function AdminControl() {
           </div>
         )}
 
-        {/* USAGE DATA */}
-
         {activePage === "usage-data" && (
           <div className="embedded-page">
             <UsageData />
           </div>
         )}
-
-        {/* RECORD DATA */}
 
         {activePage === "records-data" && (
           <div className="embedded-page">

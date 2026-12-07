@@ -1,896 +1,582 @@
 
-/* ========================================
-   MAIN PAGE
-======================================== */
-
-.library-card-page {
+.lcr-page {
   width: 100%;
-  min-height: 100%;
-  padding: 20px;
-  box-sizing: border-box;
-  background: #f7f8fa;
-  color: #111111;
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-.library-card-page * {
+  padding: 22px;
+  background: #f7f7f7;
+  color: #292929;
+  font-family: Arial, sans-serif;
   box-sizing: border-box;
 }
 
-/* ========================================
-   HEADER
-======================================== */
+.lcr-page * {
+  box-sizing: border-box;
+}
 
-.library-card-header {
+.lcr-header,
+.lcr-section-heading {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.library-card-header h1 {
+.lcr-header {
+  margin-bottom: 20px;
+}
+
+.lcr-header h2 {
   margin: 0 0 5px;
-  color: #111111;
   font-size: 24px;
-  font-weight: 600;
 }
 
-.library-card-header p {
+.lcr-header p,
+.lcr-section-heading p {
   margin: 0;
-  color: #666666;
+  color: #777;
   font-size: 13px;
 }
 
-.library-card-refresh-button {
-  padding: 8px 13px;
-  border: 1px solid #d5d5d5;
-  border-radius: 4px;
-  background: #ffffff;
-  color: #222222;
+.lcr-overview {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.lcr-overview > div,
+.lcr-report-total > div,
+.lcr-remittance-current > div {
+  padding: 15px;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 7px;
+}
+
+.lcr-overview span,
+.lcr-report-total span,
+.lcr-remittance-current span {
+  display: block;
+  margin-bottom: 8px;
+  color: #777;
+  font-size: 12px;
+}
+
+.lcr-overview strong {
+  font-size: 22px;
+}
+
+.lcr-panel {
+  margin-bottom: 18px;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+}
+
+.lcr-section-heading {
+  margin-bottom: 18px;
+}
+
+.lcr-section-heading h3 {
+  margin: 0 0 5px;
+  font-size: 17px;
+}
+
+.lcr-fixed-fee {
+  min-width: 115px;
+  padding: 10px 14px;
+  text-align: right;
+  background: #f6f6f6;
+  border: 1px solid #e5e5e5;
+  border-radius: 6px;
+}
+
+.lcr-fixed-fee span {
+  display: block;
+  color: #777;
+  font-size: 11px;
+}
+
+.lcr-fixed-fee strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+}
+
+.lcr-form {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.lcr-form label,
+.lcr-toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #555;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lcr-page input,
+.lcr-page select {
+  width: 100%;
+  min-width: 0;
+  height: 39px;
+  padding: 8px 10px;
+  border: 1px solid #d6d6d6;
+  border-radius: 5px;
+  outline: none;
+  background: #fff;
+  color: #292929;
+  font-size: 13px;
+}
+
+.lcr-page input:focus,
+.lcr-page select:focus {
+  border-color: #777;
+}
+
+.lcr-page input[readonly] {
+  background: #f5f5f5;
+}
+
+.lcr-button {
+  min-height: 37px;
+  padding: 9px 14px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-.library-card-refresh-button:hover {
+.lcr-button:disabled,
+.lcr-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lcr-button-dark {
+  background: #333;
+  border-color: #333;
+  color: #fff;
+}
+
+.lcr-button-dark:hover:not(:disabled) {
+  background: #171717;
+}
+
+.lcr-button-light {
+  background: #fff;
+  color: #333;
+}
+
+.lcr-button-light:hover:not(:disabled) {
   background: #f0f0f0;
 }
 
-.library-card-refresh-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* ========================================
-   ALERTS
-======================================== */
-
-.library-card-alert {
+.lcr-tabs {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  margin-bottom: 14px;
-  border-radius: 4px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.library-card-alert button {
-  border: none;
-  background: transparent;
-  font-size: 20px;
-  cursor: pointer;
-}
-
-.library-card-alert-error {
-  color: #a52222;
-  background: #fdeeee;
-  border: 1px solid #efcaca;
-}
-
-.library-card-alert-error button {
-  color: #a52222;
-}
-
-.library-card-alert-success {
-  color: #176b36;
-  background: #eaf7ee;
-  border: 1px solid #c3dfcc;
-}
-
-.library-card-alert-success button {
-  color: #176b36;
-}
-
-/* ========================================
-   SUMMARY CARDS
-======================================== */
-
-.library-card-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.library-card-summary-card {
-  padding: 12px 15px;
-  border: 1px solid #e0e0e0;
-  border-radius: 4px;
-  background: #ffffff;
-}
-
-.library-card-summary-label {
-  margin-bottom: 5px;
-  color: #666666;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.library-card-summary-number {
-  color: #111111;
-  font-size: 23px;
-  font-weight: 600;
-}
-
-/* ========================================
-   PANELS
-======================================== */
-
-.library-card-panel {
-  margin-bottom: 16px;
-  overflow: hidden;
-  border: 1px solid #e0e0e0;
-  border-radius: 4px;
-  background: #ffffff;
-}
-
-.library-card-panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 15px;
-  border-bottom: 1px solid #e5e5e5;
-}
-
-.library-card-panel-header h2 {
-  margin: 0 0 4px;
-  color: #111111;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.library-card-panel-header p {
-  margin: 0;
-  color: #666666;
-  font-size: 12px;
-}
-
-/* ========================================
-   REQUEST FORM
-======================================== */
-
-.library-card-form {
-  padding: 15px;
-}
-
-.library-card-form-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.library-card-form-group {
-  display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 5px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #ddd;
 }
 
-.library-card-form-group label {
-  color: #222222;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.library-card-form-group label span {
-  color: #d32f2f;
-}
-
-.library-card-form-group input,
-.library-card-form-group select {
-  width: 100%;
-  height: 36px;
-  padding: 7px 9px;
-  border: 1px solid #d5d5d5;
-  border-radius: 4px;
-  outline: none;
-  background: #ffffff;
-  color: #111111;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 12px;
-}
-
-.library-card-form-group input::placeholder {
-  color: #999999;
-}
-
-.library-card-form-group input:focus,
-.library-card-form-group select:focus {
-  border-color: #55718e;
-  box-shadow: 0 0 0 2px rgba(85, 113, 142, 0.1);
-}
-
-.library-card-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 15px;
-  padding-top: 12px;
-  border-top: 1px solid #eeeeee;
-}
-
-.library-card-clear-button,
-.library-card-submit-button {
-  min-height: 34px;
-  padding: 8px 14px;
-  border-radius: 4px;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.library-card-clear-button {
-  border: 1px solid #d5d5d5;
-  background: #ffffff;
-  color: #333333;
-}
-
-.library-card-clear-button:hover {
-  background: #f5f5f5;
-}
-
-.library-card-submit-button {
-  border: 1px solid #405d7d;
-  background: #405d7d;
-  color: #ffffff;
-}
-
-.library-card-submit-button:hover {
-  background: #344e6b;
-}
-
-.library-card-clear-button:disabled,
-.library-card-submit-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* ========================================
-   STATUS TABS
-======================================== */
-
-.library-card-status-tabs {
-  display: flex;
-  gap: 0;
-  padding: 0 15px;
-  overflow-x: auto;
-  border-bottom: 1px solid #e5e5e5;
-  background: #ffffff;
-}
-
-.library-card-status-tab {
+.lcr-tabs button {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 90px;
-  padding: 11px 13px;
-  border: none;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #666666;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 12px;
-  font-weight: 500;
+  color: #666;
+  font-size: 13px;
   cursor: pointer;
-  white-space: nowrap;
 }
 
-.library-card-status-tab:hover {
-  color: #111111;
-  background: #fafafa;
-}
-
-.library-card-status-tab.active {
-  border-bottom-color: #405d7d;
-  color: #111111;
-  font-weight: 600;
-}
-
-.library-card-tab-count {
-  display: inline;
-  min-width: 0;
-  height: auto;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.library-card-status-tab.active .library-card-tab-count {
-  background: transparent;
-  color: inherit;
-}
-
-/* ========================================
-   TABLE TOOLBAR
-======================================== */
-
-.library-card-table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 15px;
-  border-bottom: 1px solid #e5e5e5;
-  background: #ffffff;
-}
-
-.library-card-search {
-  position: relative;
-  width: 240px;
-  max-width: 100%;
-}
-
-.library-card-search-icon {
-  position: absolute;
-  top: 50%;
-  left: 10px;
-  transform: translateY(-50%);
-  font-size: 12px;
-  pointer-events: none;
-}
-
-.library-card-search input {
-  width: 100%;
-  height: 34px;
-  padding: 7px 9px 7px 29px;
-  border: 1px solid #d5d5d5;
-  border-radius: 4px;
-  outline: none;
-  background: #ffffff;
-  color: #111111;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 12px;
-}
-
-.library-card-search input:focus {
-  border-color: #55718e;
-}
-
-.library-card-showing {
-  color: #666666;
-  font-size: 12px;
-}
-
-.library-card-showing strong {
-  color: #111111;
-  font-weight: 600;
-}
-
-/* ========================================
-   TABLE
-======================================== */
-
-.library-card-table-wrapper {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.library-card-table {
-  width: 100%;
-  min-width: 900px;
-  border-collapse: collapse;
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-.library-card-table thead {
-  background: #ffffff;
-}
-
-.library-card-table th {
-  padding: 10px 12px;
-  border-bottom: 1px solid #dedede;
-  color: #111111;
-  text-align: left;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  white-space: nowrap;
-}
-
-.library-card-table td {
-  padding: 10px 12px;
-  border-bottom: 1px solid #e8e8e8;
-  color: #111111;
-  font-size: 13px;
-  font-weight: 400;
-  vertical-align: middle;
-}
-
-.library-card-table tbody tr:nth-child(even) {
-  background: #fafafa;
-}
-
-.library-card-table tbody tr:hover {
-  background: #f3f6f9;
-}
-
-.library-card-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.library-card-name {
-  color: #111111;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-/* PATRON TYPE: PLAIN TEXT, NO CIRCLE OR PILL */
-
-.library-card-patron-badge {
-  display: inline;
-  padding: 0;
-  margin: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: #111111;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 13px;
-  font-weight: 400;
-}
-
-/* ========================================
-   LOST COUNT: PLAIN NUMBER, NO CIRCLE
-======================================== */
-
-.library-card-lost-count {
-  display: inline;
-  min-width: 0;
-  height: auto;
-  padding: 0;
-  margin: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: #111111;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.library-card-lost-count-warning {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: #111111;
-}
-
-/* ========================================
-   STATUS TEXT
-======================================== */
-
-.library-card-status {
-  display: inline;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.library-card-status-pending {
-  border: none;
-  background: transparent;
-  color: #946b00;
-}
-
-.library-card-status-printed {
-  border: none;
-  background: transparent;
-  color: #23567f;
-}
-
-.library-card-status-claimed {
-  border: none;
-  background: transparent;
-  color: #176b36;
-}
-
-/* ========================================
-   ACTION BUTTONS
-======================================== */
-
-.library-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.library-card-action-button {
-  min-height: 29px;
-  padding: 5px 8px;
-  border-radius: 4px;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.library-card-action-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.library-card-action-print {
-  border: 1px solid #d5d5d5;
-  background: #ffffff;
-  color: #333333;
-}
-
-.library-card-action-print:hover {
-  background: #f3f3f3;
-}
-
-.library-card-action-claim {
-  border: 1px solid #16803c;
-  background: #16803c;
-  color: #ffffff;
-}
-
-.library-card-action-claim:hover {
-  background: #126b32;
-}
-
-/* ========================================
-   EMPTY STATE
-======================================== */
-
-.library-card-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 130px;
-  padding: 25px 15px;
-  color: #666666;
-  text-align: center;
-  font-size: 12px;
-}
-
-.library-card-empty strong {
-  color: #222222;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.library-card-empty-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin-bottom: 3px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: #16803c;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-/* ========================================
-   COMPLETED RECORDS
-======================================== */
-
-.library-card-completed-panel {
-  margin-bottom: 0;
-}
-
-.library-card-completed-count {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: #333333;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.library-card-completed-table {
-  min-width: 850px;
-}
-
-.library-card-claimed-date {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.library-card-claimed-date strong {
-  color: #222222;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.library-card-claimed-date small {
-  color: #777777;
-  font-size: 10px;
-}
-
-/* ========================================
-   CONFIRMATION MODAL
-======================================== */
-
-.library-card-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 15px;
-  background: rgba(0, 0, 0, 0.45);
-}
-
-.library-card-modal {
-  width: 100%;
-  max-width: 440px;
-  padding: 24px;
-  border: 1px solid #dddddd;
-  border-radius: 6px;
-  background: #ffffff;
-  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.15);
-  text-align: center;
-}
-
-.library-card-modal-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  margin: 0 auto 12px;
-  border: 1px solid #ead28d;
-  border-radius: 50%;
-  background: #fff4d8;
-  color: #9b7200;
-  font-size: 21px;
+.lcr-tabs button.selected {
+  border-bottom-color: #333;
+  color: #222;
   font-weight: 700;
 }
 
-.library-card-modal h2 {
-  margin: 0 0 10px;
-  color: #111111;
-  font-size: 18px;
-  font-weight: 600;
+.lcr-tabs button span {
+  display: inline-flex;
+  min-width: 21px;
+  height: 21px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border-radius: 12px;
+  background: #eee;
+  color: #333;
+  font-size: 10px;
 }
 
-.library-card-modal-message {
-  margin: 0 0 8px;
-  color: #444444;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.library-card-modal-message strong {
-  color: #b42323;
-}
-
-.library-card-modal-warning {
-  margin: 0 0 15px;
-  padding: 10px;
-  border: 1px solid #efc7c7;
-  border-radius: 4px;
-  background: #fdeeee;
-  color: #a52222;
+.lcr-record-count {
+  color: #777;
   font-size: 12px;
-  line-height: 1.5;
 }
 
-.library-card-modal-person {
+.lcr-toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 18px;
-  padding: 11px;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.lcr-toolbar > input {
+  max-width: 360px;
+}
+
+.lcr-report-toolbar {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  align-items: end;
+}
+
+.lcr-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.lcr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.lcr-table th {
+  padding: 12px 10px;
+  background: #f2f2f2;
+  color: #444;
+  text-align: left;
+  font-weight: 700;
+  border-bottom: 1px solid #ddd;
+}
+
+.lcr-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid #eee;
+  vertical-align: middle;
+}
+
+.lcr-table tbody tr:hover {
   background: #fafafa;
 }
 
-.library-card-modal-person strong {
-  color: #222222;
-  font-size: 13px;
+.lcr-person {
+  min-width: 150px;
+  font-weight: 600;
 }
 
-.library-card-modal-person span {
-  color: #666666;
+.lcr-action {
+  min-height: 32px;
+  padding: 7px 11px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lcr-action-dark {
+  background: #333;
+  border-color: #333;
+  color: #fff;
+}
+
+.lcr-action-dark:hover {
+  background: #171717;
+}
+
+.lcr-action-light {
+  background: #fff;
+  color: #333;
+}
+
+.lcr-action-light:hover {
+  background: #eee;
+}
+
+.lcr-state {
+  display: inline-block;
+  padding: 6px 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: #f5f5f5;
+  color: #444;
   font-size: 11px;
 }
 
-.library-card-modal-actions {
+.lcr-state-paid,
+.lcr-state-claimed {
+  border-color: #d8d8d8;
+  background: #f1f1f1;
+}
+
+.lcr-empty,
+.lcr-loading {
+  padding: 25px !important;
+  text-align: center;
+  color: #888;
+}
+
+.lcr-table tfoot td {
+  padding: 13px 10px;
+  background: #f2f2f2;
+  font-weight: 700;
+}
+
+.lcr-table tfoot td:first-child {
+  text-align: right;
+}
+
+.lcr-report-total,
+.lcr-remittance-current {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.lcr-report-total > div,
+.lcr-remittance-current > div {
+  min-width: 190px;
+}
+
+.lcr-report-total strong,
+.lcr-remittance-current strong {
+  font-size: 20px;
+}
+
+.lcr-remittance-current > button {
+  margin-left: auto;
+}
+
+.lcr-alert {
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  font-size: 13px;
+}
+
+.lcr-alert-success {
+  background: #f3f3f3;
+  color: #333;
+}
+
+.lcr-alert-error {
+  background: #fff3f3;
+  border-color: #e4caca;
+  color: #8b2929;
+}
+
+/* Receipt modal */
+
+.lcr-modal-backdrop {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.5);
 }
 
-.library-card-modal-cancel,
-.library-card-modal-approve {
-  min-height: 35px;
-  padding: 8px 12px;
-  border-radius: 4px;
-  font-family: Arial, Helvetica, sans-serif;
+.lcr-modal {
+  width: min(720px, 100%);
+  max-height: 94vh;
+  overflow-y: auto;
+  padding: 20px;
+  border-radius: 8px;
+  background: #f0f0f0;
+}
+
+.lcr-receipt {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 32px;
+  background: #fff;
+  border: 1px solid #ddd;
+}
+
+.lcr-receipt-heading {
+  padding-bottom: 18px;
+  text-align: center;
+  border-bottom: 1px dashed #aaa;
+}
+
+.lcr-receipt-heading h2 {
+  margin: 0 0 5px;
+  font-size: 18px;
+}
+
+.lcr-receipt-heading p {
+  margin: 0 0 15px;
+  color: #666;
+  font-size: 11px;
+}
+
+.lcr-receipt-heading strong {
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.lcr-receipt-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+  padding: 20px 0;
+  border-bottom: 1px dashed #aaa;
+}
+
+.lcr-receipt-info div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lcr-receipt-info span {
+  color: #777;
+  font-size: 10px;
+}
+
+.lcr-receipt-info strong {
   font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
 }
 
-.library-card-modal-cancel {
-  border: 1px solid #d5d5d5;
-  background: #ffffff;
-  color: #333333;
+.lcr-receipt h4 {
+  margin: 20px 0 10px;
+  font-size: 12px;
+  text-transform: uppercase;
 }
 
-.library-card-modal-cancel:hover {
-  background: #f5f5f5;
+.lcr-receipt-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 15px 0;
+  border-top: 1px dashed #888;
+  border-bottom: 1px dashed #888;
 }
 
-.library-card-modal-approve {
-  border: 1px solid #16803c;
-  background: #16803c;
-  color: #ffffff;
+.lcr-receipt-total span {
+  font-size: 12px;
+  font-weight: 700;
 }
 
-.library-card-modal-approve:hover {
-  background: #126b32;
+.lcr-receipt-total strong {
+  font-size: 18px;
 }
 
-.library-card-modal-approve:disabled,
-.library-card-modal-cancel:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.lcr-receipt-signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+  margin-top: 35px;
+  font-size: 10px;
 }
 
-/* ========================================
-   RESPONSIVE LAYOUT
-======================================== */
+.lcr-receipt-thanks {
+  margin: 28px 0 0;
+  text-align: center;
+  color: #777;
+  font-size: 11px;
+}
 
-@media (max-width: 1100px) {
-  .library-card-form-grid {
+.lcr-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 620px;
+  margin: 15px auto 0;
+}
+
+@media (max-width: 1050px) {
+  .lcr-overview {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lcr-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .library-card-table {
-    min-width: 850px;
-  }
 }
 
-@media (max-width: 800px) {
-  .library-card-page {
-    padding: 15px;
+@media (max-width: 650px) {
+  .lcr-page {
+    padding: 12px;
   }
 
-  .library-card-header {
+  .lcr-header,
+  .lcr-section-heading {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .library-card-refresh-button {
-    align-self: flex-start;
+  .lcr-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .library-card-summary {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .library-card-form-grid {
+  .lcr-form,
+  .lcr-report-toolbar {
     grid-template-columns: 1fr;
   }
 
-  .library-card-table-toolbar {
+  .lcr-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .lcr-tabs button {
+    flex-shrink: 0;
+  }
+
+  .lcr-panel {
+    padding: 14px;
+  }
+
+  .lcr-toolbar {
+    flex-direction: column;
+  }
+
+  .lcr-toolbar > input {
+    max-width: none;
+  }
+
+  .lcr-report-total,
+  .lcr-remittance-current {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .library-card-search {
+  .lcr-report-total > div,
+  .lcr-remittance-current > div {
     width: 100%;
   }
 
-  .library-card-status-tabs {
-    padding: 0 8px;
+  .lcr-remittance-current > button {
+    margin-left: 0;
   }
 
-  .library-card-status-tab {
-    flex: 1;
-    min-width: 85px;
-    padding: 11px 8px;
+  .lcr-receipt {
+    padding: 20px;
   }
 
-  .library-card-panel-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .library-card-form-actions {
-    flex-direction: column-reverse;
-  }
-
-  .library-card-clear-button,
-  .library-card-submit-button {
-    width: 100%;
-  }
-
-  .library-card-completed-count {
-    align-self: flex-start;
-  }
-}
-
-@media (max-width: 500px) {
-  .library-card-page {
-    padding: 10px;
-  }
-
-  .library-card-header h1 {
-    font-size: 21px;
-  }
-
-  .library-card-panel-header {
-    padding: 12px;
-  }
-
-  .library-card-form {
-    padding: 12px;
-  }
-
-  .library-card-status-tabs {
-    padding: 0 5px;
-  }
-
-  .library-card-status-tab {
-    min-width: 75px;
-    gap: 5px;
-    padding: 10px 6px;
-    font-size: 11px;
-  }
-
-  .library-card-modal {
-    padding: 18px 14px;
-  }
-
-  .library-card-modal-actions {
-    flex-direction: column-reverse;
-  }
-
-  .library-card-modal-cancel,
-  .library-card-modal-approve {
-    width: 100%;
+  .lcr-receipt-info,
+  .lcr-receipt-signatures {
+    grid-template-columns: 1fr;
   }
 }

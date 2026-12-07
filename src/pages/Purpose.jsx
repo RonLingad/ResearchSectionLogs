@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
@@ -10,28 +10,15 @@ import {
   CategoryScale,
   LinearScale,
   BarElement,
-  Title,
   Tooltip,
-  Legend,
 } from "chart.js";
 import "./Purpose.css";
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend
-);
-
-/* =====================================================
-   PURPOSE CATEGORIES
-===================================================== */
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
 
 const PURPOSE_CATEGORIES = [
   "Aralinks",
-  "Research",
+  "Online Research",
   "Epic Reading",
   "Reading",
   "Trivia Search",
@@ -41,7 +28,7 @@ const PURPOSE_CATEGORIES = [
 
 const PURPOSE_COLORS = {
   Aralinks: "#1565c0",
-  Research: "#16803c",
+  "Online Research": "#16803c",
   "Epic Reading": "#7b1fa2",
   Reading: "#00838f",
   "Trivia Search": "#ef6c00",
@@ -49,84 +36,44 @@ const PURPOSE_COLORS = {
   "Investigatory Project": "#795548",
 };
 
-const YEARS = [2026, 2027, 2028, 2029, 2030];
-
-const MONTHS = [
-  { value: 1, label: "January" },
-  { value: 2, label: "February" },
-  { value: 3, label: "March" },
-  { value: 4, label: "April" },
-  { value: 5, label: "May" },
-  { value: 6, label: "June" },
-  { value: 7, label: "July" },
-  { value: 8, label: "August" },
-  { value: 9, label: "September" },
-  { value: 10, label: "October" },
-  { value: 11, label: "November" },
-  { value: 12, label: "December" },
-];
-
 const ITEMS_PER_PAGE = 15;
 
-/* =====================================================
-   SHARED UTILITIES
-===================================================== */
-
-const cleanName = (name) => {
-  if (!name) return "";
-
-  return String(name)
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[0-9]/g, "")
-    .replace(/[^a-zA-Z\s]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toUpperCase();
+const formatLocalDate = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 };
+
+const today = formatLocalDate(new Date());
+
+const thirtyDaysAgo = new Date();
+thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
 
 const parseDate = (value) => {
   if (!value) return null;
-
   const date = new Date(value);
-
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const getMonthName = (monthNumber) => {
-  const month = MONTHS.find(
-    (item) => item.value === Number(monthNumber)
-  );
-
-  return month ? month.label : "";
-};
-
-/*
-  LEGACY COMPATIBILITY
-
-  Any remaining "Others" value is treated as "Aralinks".
-*/
-
 const normalizePurpose = (purpose) => {
-  const value = String(purpose || "").trim();
+  const value = String(purpose || "").trim().toLowerCase();
 
-  if (!value) return null;
+  // Preserve the previous frontend category mapping.
+  if (!value || value === "others") return "Aralinks";
 
-  if (value.toLowerCase() === "others") {
-    return "Aralinks";
+  if (value === "research" || value === "online research") {
+    return "Online Research";
   }
 
-  const matchedPurpose = PURPOSE_CATEGORIES.find(
-    (category) =>
-      category.toLowerCase() === value.toLowerCase()
+  return (
+    PURPOSE_CATEGORIES.find(
+      (category) => category.toLowerCase() === value
+    ) || null
   );
-
-  return matchedPurpose || null;
 };
 
 const getPurposeList = (purposes) => {
-  if (!purposes) return [];
-
   let list = [];
 
   if (Array.isArray(purposes)) {
@@ -137,25 +84,16 @@ const getPurposeList = (purposes) => {
 
   return [
     ...new Set(
-      list
-        .map(normalizePurpose)
-        .filter(Boolean)
+      list.map(normalizePurpose).filter(Boolean)
     ),
   ];
 };
 
-const getMatchedPurpose = (purpose) => {
-  return normalizePurpose(purpose) || "Aralinks";
-};
-
 const formatDateTime = (value) => {
-  if (!value) return "—";
-
   const date = parseDate(value);
-
   if (!date) return "—";
 
-  return date.toLocaleString("en-US", {
+  return date.toLocaleString("en-PH", {
     year: "numeric",
     month: "short",
     day: "2-digit",
@@ -165,109 +103,133 @@ const formatDateTime = (value) => {
   });
 };
 
-/* =====================================================
-   PURPOSE ANALYTICS
-===================================================== */
+const formatDateLabel = (value) => {
+  const date = parseDate(`${value}T12:00:00`);
+  if (!date) return value;
 
-const calculateAnalytics = (logs) => {
-  const counts = {};
-
-  PURPOSE_CATEGORIES.forEach((category) => {
-    counts[category] = 0;
+  return date.toLocaleDateString("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
   });
-
-  logs.forEach((log) => {
-    const purposes = getPurposeList(log.purposes);
-
-    purposes.forEach((purpose) => {
-      const matchedPurpose = getMatchedPurpose(purpose);
-
-      counts[matchedPurpose] += 1;
-    });
-  });
-
-  const total = Object.values(counts).reduce(
-    (sum, value) => sum + value,
-    0
-  );
-
-  const breakdown = PURPOSE_CATEGORIES.map(
-    (name, index) => {
-      const count = counts[name];
-
-      return {
-        name,
-        count,
-        percentage:
-          total > 0
-            ? Number(
-                ((count / total) * 100).toFixed(1)
-              )
-            : 0,
-        order: index,
-      };
-    }
-  ).sort((a, b) => {
-    if (b.count !== a.count) {
-      return b.count - a.count;
-    }
-
-    return a.order - b.order;
-  });
-
-  return {
-    total,
-    sessions: logs.length,
-    breakdown,
-  };
 };
 
-/* =====================================================
-   CHART VALUE LABELS
-===================================================== */
+const formatPeriod = (start, end) => {
+  if (!start || !end) return "Custom Date Range";
+
+  return `${formatDateLabel(start)} – ${formatDateLabel(end)}`;
+};
+
+const formatUID = (value) => {
+  if (!value) return "—";
+
+  const cleaned = String(value)
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase();
+
+  return cleaned.match(/.{1,4}/g)?.join("-") || "—";
+};
+
+const getDateDifference = (start, end) => {
+  const startDate = new Date(`${start}T00:00:00`);
+  const endDate = new Date(`${end}T00:00:00`);
+
+  return Math.round(
+    (endDate - startDate) / (1000 * 60 * 60 * 24)
+  ) + 1;
+};
+
+const getChartBuckets = (start, end) => {
+  const difference = getDateDifference(start, end);
+
+  // Daily graph for short reporting periods.
+  if (difference <= 62) {
+    const buckets = [];
+    const current = new Date(`${start}T12:00:00`);
+    const last = new Date(`${end}T12:00:00`);
+
+    while (current <= last) {
+      const key = formatLocalDate(current);
+
+      buckets.push({
+        key,
+        label: current.toLocaleDateString("en-PH", {
+          month: "short",
+          day: "numeric",
+        }),
+      });
+
+      current.setDate(current.getDate() + 1);
+    }
+
+    return buckets;
+  }
+
+  // Monthly graph for longer reporting periods.
+  const buckets = [];
+  const current = new Date(`${start}T12:00:00`);
+  const last = new Date(`${end}T12:00:00`);
+
+  current.setDate(1);
+  last.setDate(1);
+
+  while (current <= last) {
+    const key = `${current.getFullYear()}-${String(
+      current.getMonth() + 1
+    ).padStart(2, "0")}`;
+
+    buckets.push({
+      key,
+      label: current.toLocaleDateString("en-PH", {
+        month: "short",
+        year: "numeric",
+      }),
+    });
+
+    current.setMonth(current.getMonth() + 1);
+  }
+
+  return buckets;
+};
+
+const getBucketKey = (value, monthly) => {
+  const date = parseDate(value);
+  if (!date) return null;
+
+  if (monthly) {
+    return `${date.getFullYear()}-${String(
+      date.getMonth() + 1
+    ).padStart(2, "0")}`;
+  }
+
+  return formatLocalDate(date);
+};
 
 const barValuePlugin = {
-  id: "usageBarValueLabels",
+  id: "purposeValueLabels",
 
   afterDatasetsDraw(chart) {
-    const { ctx } = chart;
     const dataset = chart.data.datasets[0];
-
     if (!dataset) return;
 
+    const { ctx } = chart;
     const meta = chart.getDatasetMeta(0);
 
     meta.data.forEach((bar, index) => {
       const value = dataset.data[index];
 
-      if (
-        value === null ||
-        value === undefined ||
-        Number(value) === 0
-      ) {
-        return;
-      }
+      if (!value) return;
 
       ctx.save();
       ctx.fillStyle = "#000000";
       ctx.font = "bold 11px Arial";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-
-      ctx.fillText(
-        String(value),
-        bar.x,
-        bar.y - 7
-      );
-
+      ctx.fillText(String(value), bar.x, bar.y - 6);
       ctx.restore();
     });
   },
 };
-
-/* =====================================================
-   COMPONENT
-===================================================== */
 
 export default function Purpose() {
   const [logs, setLogs] = useState([]);
@@ -275,20 +237,24 @@ export default function Purpose() {
   const [exporting, setExporting] = useState(false);
   const [excelExporting, setExcelExporting] = useState(false);
 
-  const [selectedMonth, setSelectedMonth] = useState("all");
-  const [selectedYear, setSelectedYear] = useState("all");
+  const [selectedPurpose, setSelectedPurpose] = useState("Aralinks");
+
+  const [startDate, setStartDate] = useState(
+    formatLocalDate(thirtyDaysAgo)
+  );
+
+  const [endDate, setEndDate] = useState(today);
+
   const [currentPage, setCurrentPage] = useState(1);
 
-  const chartRef = useRef(null);
-
-  /* =====================================================
-     FETCH LOGS - PAGINATED
-  ===================================================== */
+  /* ==========================================
+     FETCH RECORDS
+  ========================================== */
 
   const fetchLogs = async () => {
-    try {
-      setLoading(true);
+    setLoading(true);
 
+    try {
       const pageSize = 1000;
       let from = 0;
       let allLogs = [];
@@ -297,42 +263,23 @@ export default function Purpose() {
         const { data, error } = await supabase
           .from("logs")
           .select(
-            "fullname, purposes, session_in, session_out"
+            "fullname, grade, purposes, session_in, session_out"
           )
           .order("session_in", { ascending: false })
           .range(from, from + pageSize - 1);
 
-        if (error) {
-          console.error(
-            "Error fetching usage logs:",
-            error
-          );
-
-          setLogs([]);
-          return;
-        }
+        if (error) throw error;
 
         allLogs = allLogs.concat(data || []);
 
-        if (!data || data.length < pageSize) {
-          break;
-        }
+        if (!data || data.length < pageSize) break;
 
         from += pageSize;
       }
 
       setLogs(allLogs);
-
-      console.log(
-        "Total Purpose Records Fetched:",
-        allLogs.length
-      );
     } catch (error) {
-      console.error(
-        "Unexpected error fetching usage logs:",
-        error
-      );
-
+      console.error("Error fetching purpose records:", error);
       setLogs([]);
     } finally {
       setLoading(false);
@@ -343,260 +290,103 @@ export default function Purpose() {
     fetchLogs();
   }, []);
 
-  /* =====================================================
-     FILTER LOGS
-  ===================================================== */
+  /* ==========================================
+     DATE VALIDATION
+  ========================================== */
 
-  const filteredLogs = useMemo(() => {
+  const invalidDateRange =
+    !startDate ||
+    !endDate ||
+    startDate > endDate;
+
+  /* ==========================================
+     FILTER RECORDS BY DATE
+  ========================================== */
+
+  const dateFilteredLogs = useMemo(() => {
+    if (invalidDateRange) return [];
+
     return logs.filter((log) => {
       const date = parseDate(log.session_in);
-
       if (!date) return false;
 
-      const month = date.getMonth() + 1;
-      const year = date.getFullYear();
+      const logDate = formatLocalDate(date);
 
-      const monthMatches =
-        selectedMonth === "all" ||
-        month === Number(selectedMonth);
-
-      const yearMatches =
-        selectedYear === "all" ||
-        year === Number(selectedYear);
-
-      return monthMatches && yearMatches;
+      return logDate >= startDate && logDate <= endDate;
     });
-  }, [logs, selectedMonth, selectedYear]);
+  }, [logs, startDate, endDate, invalidDateRange]);
 
-  /* =====================================================
-     ANALYTICS
-  ===================================================== */
+  /* ==========================================
+     FILTER SELECTED PURPOSE
+  ========================================== */
 
-  const analytics = useMemo(
-    () => calculateAnalytics(filteredLogs),
-    [filteredLogs]
-  );
-
-  const breakdown = analytics.breakdown;
-
-  const usedBreakdown = breakdown.filter(
-    (item) => item.count > 0
-  );
-
-  const highestPurpose =
-    usedBreakdown.length > 0
-      ? usedBreakdown[0]
-      : null;
-
-  const lowestPurpose =
-    usedBreakdown.length > 0
-      ? usedBreakdown[usedBreakdown.length - 1]
-      : null;
-
-  /* =====================================================
-     REPORTING PERIOD
-  ===================================================== */
-
-  const periodLabel = useMemo(() => {
-    if (
-      selectedMonth === "all" &&
-      selectedYear === "all"
-    ) {
-      return "All Months and Years";
-    }
-
-    if (
-      selectedMonth !== "all" &&
-      selectedYear !== "all"
-    ) {
-      return `${getMonthName(selectedMonth)} ${selectedYear}`;
-    }
-
-    if (selectedMonth !== "all") {
-      return getMonthName(selectedMonth);
-    }
-
-    return String(selectedYear);
-  }, [selectedMonth, selectedYear]);
-
-  /* =====================================================
-     FORMAL PDF REPORT HEADING
-  ===================================================== */
-
-  const reportHeading = useMemo(() => {
-    if (
-      selectedMonth !== "all" &&
-      selectedYear !== "all"
-    ) {
-      return `FOR THE MONTH OF ${getMonthName(
-        selectedMonth
-      ).toUpperCase()} ${selectedYear}`;
-    }
-
-    if (
-      selectedMonth !== "all" &&
-      selectedYear === "all"
-    ) {
-      return `FOR THE MONTH OF ${getMonthName(
-        selectedMonth
-      ).toUpperCase()} ACROSS ALL YEARS`;
-    }
-
-    if (
-      selectedMonth === "all" &&
-      selectedYear !== "all"
-    ) {
-      return `FOR ALL MONTHS OF ${selectedYear}`;
-    }
-
-    return "FOR ALL MONTHS ACROSS ALL YEARS";
-  }, [selectedMonth, selectedYear]);
-
-  const reportTitle =
-    "STATISTICAL REPORT ON INTERNET AND RESEARCH SECTION ACTIVITIES";
-
-  /* =====================================================
-     CONCLUSION
-  ===================================================== */
-
-  const summaryText = useMemo(() => {
-    if (usedBreakdown.length === 0) {
-      return `No internet or computer usage records were found for ${periodLabel}. Therefore, no conclusion regarding the distribution of recorded purposes can be established for this reporting period.`;
-    }
-
-    const highest = highestPurpose;
-    const lowest = lowestPurpose;
-
-    const rankingText = usedBreakdown
-      .map(
-        (item) =>
-          `${item.name} (${item.count} ${
-            item.count === 1
-              ? "selection"
-              : "selections"
-          }, ${item.percentage}%)`
-      )
-      .join("; ");
-
-    let conclusion =
-      `For ${periodLabel}, ${highest.name} was the most frequently recorded purpose, with ${highest.count} ${
-        highest.count === 1
-          ? "selection"
-          : "selections"
-      }, representing ${highest.percentage}% of all recorded purpose selections. `;
-
-    conclusion +=
-      `The distribution of recorded purposes, ranked from highest to lowest, was as follows: ${rankingText}. `;
-
-    if (lowest) {
-      conclusion +=
-        `${lowest.name} recorded the lowest usage, with ${lowest.count} ${
-          lowest.count === 1
-            ? "selection"
-            : "selections"
-        } (${lowest.percentage}%). `;
-    }
-
-    conclusion +=
-      "These results describe the recorded purposes of internet and computer use during the specified reporting period.";
-
-    return conclusion;
-  }, [
-    usedBreakdown,
-    highestPurpose,
-    lowestPurpose,
-    periodLabel,
-  ]);
-
-  /* =====================================================
-     PAGINATION
-  ===================================================== */
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredLogs.length / ITEMS_PER_PAGE)
-  );
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedMonth, selectedYear]);
-
-  useEffect(() => {
-    setCurrentPage((page) =>
-      Math.min(Math.max(page, 1), totalPages)
+  const purposeFilteredLogs = useMemo(() => {
+    return dateFilteredLogs.filter((log) =>
+      getPurposeList(log.purposes).includes(selectedPurpose)
     );
-  }, [totalPages]);
+  }, [dateFilteredLogs, selectedPurpose]);
 
-  const safeCurrentPage = Math.min(
-    Math.max(currentPage, 1),
-    totalPages
+  /* ==========================================
+     GRAPH DATA
+  ========================================== */
+
+  const chartBuckets = useMemo(() => {
+    if (invalidDateRange) return [];
+
+    return getChartBuckets(startDate, endDate);
+  }, [startDate, endDate, invalidDateRange]);
+
+  const monthlyGrouping = useMemo(
+    () => getDateDifference(startDate, endDate) > 62,
+    [startDate, endDate]
   );
 
-  const paginatedLogs = useMemo(() => {
-    const start =
-      (safeCurrentPage - 1) * ITEMS_PER_PAGE;
-
-    return filteredLogs.slice(
-      start,
-      start + ITEMS_PER_PAGE
-    );
-  }, [filteredLogs, safeCurrentPage]);
-
-  const pageNumbers = useMemo(() => {
-    const maxVisible = 5;
-
-    let start = Math.max(1, safeCurrentPage - 2);
-    let end = Math.min(
-      totalPages,
-      start + maxVisible - 1
+  const chartCounts = useMemo(() => {
+    const counts = Object.fromEntries(
+      chartBuckets.map((bucket) => [bucket.key, 0])
     );
 
-    start = Math.max(1, end - maxVisible + 1);
+    purposeFilteredLogs.forEach((log) => {
+      const key = getBucketKey(
+        log.session_in,
+        monthlyGrouping
+      );
 
-    const pages = [];
+      if (key && Object.prototype.hasOwnProperty.call(counts, key)) {
+        counts[key] += 1;
+      }
+    });
 
-    for (let page = start; page <= end; page++) {
-      pages.push(page);
-    }
+    return counts;
+  }, [chartBuckets, purposeFilteredLogs, monthlyGrouping]);
 
-    return pages;
-  }, [safeCurrentPage, totalPages]);
-
-  /* =====================================================
-     CHART DATA - VERTICAL
-  ===================================================== */
+  const totalSelections = purposeFilteredLogs.length;
 
   const chartData = useMemo(
     () => ({
-      labels: breakdown.map((item) => item.name),
+      labels: chartBuckets.map((bucket) => bucket.label),
 
       datasets: [
         {
-          label: "Purpose Selections",
-
-          data: breakdown.map((item) => item.count),
-
-          backgroundColor: breakdown.map(
-            (item) => PURPOSE_COLORS[item.name]
+          label: `${selectedPurpose} Usage`,
+          data: chartBuckets.map(
+            (bucket) => chartCounts[bucket.key] || 0
           ),
-
-          borderColor: breakdown.map(
-            (item) => PURPOSE_COLORS[item.name]
-          ),
-
+          backgroundColor: PURPOSE_COLORS[selectedPurpose],
+          borderColor: PURPOSE_COLORS[selectedPurpose],
           borderWidth: 1,
-          borderRadius: 3,
-          barThickness: 30,
-          maxBarThickness: 38,
+          borderRadius: 4,
+          barPercentage: 0.7,
+          categoryPercentage: 0.8,
         },
       ],
     }),
-    [breakdown]
+    [
+      chartBuckets,
+      chartCounts,
+      selectedPurpose,
+    ]
   );
-
-  /* =====================================================
-     CHART OPTIONS - VERTICAL
-  ===================================================== */
 
   const chartOptions = useMemo(
     () => ({
@@ -606,7 +396,7 @@ export default function Purpose() {
 
       layout: {
         padding: {
-          top: 18,
+          top: 20,
           right: 15,
           left: 5,
           bottom: 5,
@@ -626,9 +416,7 @@ export default function Purpose() {
           callbacks: {
             label: (context) =>
               ` ${context.raw} ${
-                context.raw === 1
-                  ? "selection"
-                  : "selections"
+                context.raw === 1 ? "session" : "sessions"
               }`,
           },
         },
@@ -642,15 +430,13 @@ export default function Purpose() {
 
           ticks: {
             color: "#000000",
-
             font: {
               size: 10,
-              weight: "normal",
             },
-
-            maxRotation: 0,
+            maxRotation: 45,
             minRotation: 0,
-            autoSkip: false,
+            autoSkip: true,
+            maxTicksLimit: 16,
           },
         },
 
@@ -661,10 +447,8 @@ export default function Purpose() {
           ticks: {
             precision: 0,
             color: "#000000",
-
             font: {
               size: 10,
-              weight: "normal",
             },
           },
 
@@ -677,49 +461,187 @@ export default function Purpose() {
     []
   );
 
-  /* =====================================================
+  /* ==========================================
+     ANALYTICS
+  ========================================== */
+
+  const analytics = useMemo(() => {
+    const totalSessions = dateFilteredLogs.length;
+
+    const purposeSessions = totalSelections;
+
+    const totalPurposeSelections = dateFilteredLogs.reduce(
+      (sum, log) => sum + getPurposeList(log.purposes).length,
+      0
+    );
+
+    const percentage = totalPurposeSelections
+      ? Number(
+          (
+            (purposeSessions / totalPurposeSelections) *
+            100
+          ).toFixed(1)
+        )
+      : 0;
+
+    return {
+      totalSessions,
+      purposeSessions,
+      percentage,
+      totalPurposeSelections,
+    };
+  }, [dateFilteredLogs, totalSelections]);
+
+  /* ==========================================
+     REPORTING PERIOD
+  ========================================== */
+
+  const periodLabel = useMemo(
+    () => formatPeriod(startDate, endDate),
+    [startDate, endDate]
+  );
+
+  const reportHeading = useMemo(
+    () =>
+      `FROM ${startDate} TO ${endDate}`,
+    [startDate, endDate]
+  );
+
+  /* ==========================================
+     CONCLUSION
+  ========================================== */
+
+  const summaryText = useMemo(() => {
+    if (invalidDateRange) {
+      return "Please select a valid reporting date range.";
+    }
+
+    if (totalSelections === 0) {
+      return `No ${selectedPurpose} usage records were found from ${periodLabel}. Therefore, no usage trend for this purpose can be established during the selected reporting period.`;
+    }
+
+    const activeBuckets = chartBuckets.filter(
+      (bucket) => chartCounts[bucket.key] > 0
+    );
+
+    const highestBucket = activeBuckets.reduce(
+      (highest, bucket) =>
+        !highest || chartCounts[bucket.key] > chartCounts[highest.key]
+          ? bucket
+          : highest,
+      null
+    );
+
+    const lowestBucket = activeBuckets.reduce(
+      (lowest, bucket) =>
+        !lowest || chartCounts[bucket.key] < chartCounts[lowest.key]
+          ? bucket
+          : lowest,
+      null
+    );
+
+    return (
+      `For the reporting period ${periodLabel}, a total of ${totalSelections} ` +
+      `${totalSelections === 1 ? "session was" : "sessions were"} recorded ` +
+      `for ${selectedPurpose}. ` +
+      `The highest recorded usage occurred during ${highestBucket.label}, ` +
+      `with ${chartCounts[highestBucket.key]} ` +
+      `${chartCounts[highestBucket.key] === 1 ? "session" : "sessions"}. ` +
+      `Among the periods with recorded activity, ${lowestBucket.label} ` +
+      `had the lowest usage, with ${chartCounts[lowestBucket.key]} ` +
+      `${chartCounts[lowestBucket.key] === 1 ? "session" : "sessions"}. ` +
+      `These results describe the recorded use of ${selectedPurpose} ` +
+      `within the selected reporting period.`
+    );
+  }, [
+    invalidDateRange,
+    totalSelections,
+    selectedPurpose,
+    periodLabel,
+    chartBuckets,
+    chartCounts,
+  ]);
+
+  /* ==========================================
+     PAGINATION
+  ========================================== */
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(dateFilteredLogs.length / ITEMS_PER_PAGE)
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [startDate, endDate]);
+
+  useEffect(() => {
+    setCurrentPage((page) =>
+      Math.min(Math.max(page, 1), totalPages)
+    );
+  }, [totalPages]);
+
+  const safeCurrentPage = Math.min(
+    Math.max(currentPage, 1),
+    totalPages
+  );
+
+  const paginatedLogs = useMemo(() => {
+    const start = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
+
+    return dateFilteredLogs.slice(
+      start,
+      start + ITEMS_PER_PAGE
+    );
+  }, [dateFilteredLogs, safeCurrentPage]);
+
+  const pageNumbers = useMemo(() => {
+    const maxVisible = 5;
+
+    let start = Math.max(1, safeCurrentPage - 2);
+    let end = Math.min(totalPages, start + maxVisible - 1);
+
+    start = Math.max(1, end - maxVisible + 1);
+
+    return Array.from(
+      { length: end - start + 1 },
+      (_, index) => start + index
+    );
+  }, [safeCurrentPage, totalPages]);
+
+  /* ==========================================
      EXCEL EXPORT
-  ===================================================== */
+  ========================================== */
 
   const exportExcel = () => {
     try {
       setExcelExporting(true);
 
-      const rows = filteredLogs.map((log, index) => {
-        const purposes = getPurposeList(log.purposes);
+      const rows = dateFilteredLogs.map((log, index) => ({
+        No: index + 1,
+        Student: log.fullname || "—",
+        Grade: log.grade || "—",
+        Purpose: getPurposeList(log.purposes).join(", ") || "—",
+        "Session In": formatDateTime(log.session_in),
+        "Session Out": formatDateTime(log.session_out),
+      }));
 
-        return {
-          No: index + 1,
-
-          Name: cleanName(log.fullname) || "—",
-
-          Purpose:
-            purposes.length > 0
-              ? purposes.join(", ")
-              : "—",
-
-          "Session In": formatDateTime(log.session_in),
-
-          "Session Out": formatDateTime(log.session_out),
-        };
-      });
-
-      const worksheet =
-        XLSX.utils.json_to_sheet(rows);
+      const worksheet = XLSX.utils.json_to_sheet(rows);
 
       worksheet["!cols"] = [
         { wch: 7 },
-        { wch: 30 },
-        { wch: 32 },
+        { wch: 28 },
+        { wch: 18 },
+        { wch: 35 },
         { wch: 24 },
         { wch: 24 },
       ];
 
-      if (rows.length > 0) {
+      if (rows.length) {
         worksheet["!autofilter"] = {
           ref: XLSX.utils.encode_range({
             s: { r: 0, c: 0 },
-            e: { r: rows.length, c: 4 },
+            e: { r: rows.length, c: 5 },
           }),
         };
       }
@@ -734,10 +656,7 @@ export default function Purpose() {
 
       XLSX.writeFile(
         workbook,
-        `Internet_Usage_${periodLabel.replace(
-          /\s+/g,
-          "_"
-        )}.xlsx`
+        `Internet_Usage_${selectedPurpose.replace(/\s+/g, "_")}_${startDate}_to_${endDate}.xlsx`
       );
     } catch (error) {
       console.error("Excel export error:", error);
@@ -750,12 +669,17 @@ export default function Purpose() {
     }
   };
 
-  /* =====================================================
-     FORMAL PDF EXPORT
-  ===================================================== */
+  /* ==========================================
+     PDF EXPORT
+  ========================================== */
 
   const exportPDF = async () => {
     try {
+      if (invalidDateRange) {
+        window.alert("Please select a valid date range.");
+        return;
+      }
+
       setExporting(true);
 
       const pdf = new jsPDF({
@@ -765,29 +689,21 @@ export default function Purpose() {
         compress: true,
       });
 
-      const pageWidth =
-        pdf.internal.pageSize.getWidth();
-
-      const pageHeight =
-        pdf.internal.pageSize.getHeight();
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
 
       const margin = 16;
       const contentWidth = pageWidth - margin * 2;
       const footerY = pageHeight - 9;
+      const centerX = pageWidth / 2;
 
-      const setBodyFont = (size = 10) => {
+      const bodyFont = (size = 10) => {
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(size);
         pdf.setTextColor(0, 0, 0);
       };
 
-      /* FOOTER */
-
-      const addFooter = (
-        pageNumber,
-        totalPages,
-        showNumber = true
-      ) => {
+      const addFooter = (pageNumber, totalPages, showNumber = true) => {
         pdf.setDrawColor(180, 180, 180);
         pdf.setLineWidth(0.2);
 
@@ -798,7 +714,7 @@ export default function Purpose() {
           pageHeight - 14
         );
 
-        setBodyFont(8);
+        bodyFont(8);
 
         pdf.text(
           "Holy Family Academy | Grade School IMC",
@@ -816,124 +732,94 @@ export default function Purpose() {
         }
       };
 
-      /* FIRST PAGE HEADER */
+      /* HEADER */
 
-      const centerX = pageWidth / 2;
-      const headerTop = 9;
-
-      pdf.setFillColor(255, 255, 255);
-      pdf.rect(0, 0, pageWidth, 43, "F");
-
-      pdf.setTextColor(0, 0, 0);
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(12);
 
-      pdf.text(
-        "Holy Family Academy",
-        centerX,
-        headerTop,
-        { align: "center" }
-      );
+      pdf.text("Holy Family Academy", centerX, 9, {
+        align: "center",
+      });
 
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(12);
+      pdf.setFontSize(11);
 
-      pdf.text(
-        "Angeles City",
-        centerX,
-        headerTop + 4.5,
-        { align: "center" }
-      );
+      pdf.text("Angeles City", centerX, 14, {
+        align: "center",
+      });
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(12);
 
       pdf.text(
-        [
-          "STATISTICAL REPORT ON INTERNET AND",
-          "RESEARCH SECTION ACTIVITIES",
-        ],
+        ["STATISTICAL REPORT ON INTERNET AND", "RESEARCH SECTION ACTIVITIES"],
         centerX,
-        headerTop + 12,
+        22,
         {
           align: "center",
           lineHeightFactor: 1.05,
         }
       );
 
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(10);
+      pdf.setFontSize(9);
 
       pdf.text(
-        reportHeading,
+        `PURPOSE USAGE: ${selectedPurpose.toUpperCase()}`,
         centerX,
-        headerTop + 22,
+        32,
         { align: "center" }
       );
 
-      const headerBottom = headerTop + 26;
+      pdf.setFont("helvetica", "normal");
+
+      pdf.text(
+        `REPORTING PERIOD: ${reportHeading}`,
+        centerX,
+        37,
+        { align: "center" }
+      );
 
       pdf.setDrawColor(130, 130, 130);
       pdf.setLineWidth(0.3);
 
-      pdf.line(
-        margin,
-        headerBottom,
-        pageWidth - margin,
-        headerBottom
-      );
+      pdf.line(margin, 42, pageWidth - margin, 42);
 
-      let currentY = headerBottom + 6;
+      let currentY = 49;
 
-      /* =================================================
-         PURPOSE BREAKDOWN GRAPH - ENLARGED VERTICAL
-      ================================================= */
+      /* GRAPH */
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(10);
-      pdf.setTextColor(0, 0, 0);
 
       pdf.text(
-        "Purpose Breakdown",
+        `${selectedPurpose} Usage Trend`,
         margin,
         currentY
       );
 
-      currentY += 5;
+      currentY += 6;
 
-      const graphX = margin;
-      const graphWidth = contentWidth;
-
-      // Taller plotting area
-      const plotTop = currentY + 9;
-      const plotBottom = currentY + 97;
+      const plotLeft = margin + 12;
+      const plotRight = pageWidth - margin - 3;
+      const plotTop = currentY + 7;
+      const plotBottom = currentY + 87;
       const plotHeight = plotBottom - plotTop;
-
-      const plotLeft = graphX + 12;
-      const plotRight = graphX + graphWidth - 3;
       const plotWidth = plotRight - plotLeft;
 
-      const maxValue = Math.max(
-        ...breakdown.map((item) => item.count),
-        1
+      const values = chartBuckets.map(
+        (bucket) => chartCounts[bucket.key] || 0
       );
 
-      const categoryCount = breakdown.length;
-      const slotWidth =
-        plotWidth / Math.max(categoryCount, 1);
-
-      // Wider bars with better spacing
-      const barWidth = Math.min(
-        17,
-        slotWidth * 0.62
-      );
-
-      /* Y-AXIS GRID */
-
+      const maxValue = Math.max(...values, 1);
       const gridSteps = 4;
+      const slotWidth = plotWidth / Math.max(values.length, 1);
+      const barWidth = Math.max(
+        0.8,
+        Math.min(12, slotWidth * 0.58)
+      );
 
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(7.5);
+      pdf.setFontSize(7);
       pdf.setTextColor(65, 65, 65);
 
       for (let step = 0; step <= gridSteps; step++) {
@@ -942,94 +828,78 @@ export default function Purpose() {
         );
 
         const y =
-          plotBottom -
-          (step / gridSteps) * plotHeight;
+          plotBottom - (step / gridSteps) * plotHeight;
 
         pdf.setDrawColor(220, 220, 220);
         pdf.setLineWidth(0.2);
 
-        pdf.line(
-          plotLeft,
-          y,
-          plotRight,
-          y
-        );
+        pdf.line(plotLeft, y, plotRight, y);
 
         pdf.text(
           String(value),
-          graphX + 8,
+          margin + 8,
           y + 1,
           { align: "right" }
         );
       }
 
-      /* VERTICAL BARS */
+      const hex = PURPOSE_COLORS[selectedPurpose] || "#6b7280";
 
-      breakdown.forEach((item, index) => {
-        const barCenterX =
-          plotLeft +
-          slotWidth * index +
-          slotWidth / 2;
+      const red = parseInt(hex.slice(1, 3), 16);
+      const green = parseInt(hex.slice(3, 5), 16);
+      const blue = parseInt(hex.slice(5, 7), 16);
 
-        const barHeight =
-          (item.count / maxValue) * plotHeight;
+      chartBuckets.forEach((bucket, index) => {
+        const value = values[index];
 
+        const center =
+          plotLeft + slotWidth * index + slotWidth / 2;
+
+        const barHeight = (value / maxValue) * plotHeight;
         const barY = plotBottom - barHeight;
-        const barX = barCenterX - barWidth / 2;
 
-        const hex =
-          PURPOSE_COLORS[item.name] || "#6b7280";
-
-        const red = parseInt(hex.slice(1, 3), 16);
-        const green = parseInt(hex.slice(3, 5), 16);
-        const blue = parseInt(hex.slice(5, 7), 16);
-
-        if (item.count > 0) {
+        if (value > 0) {
           pdf.setFillColor(red, green, blue);
 
           pdf.rect(
-            barX,
+            center - barWidth / 2,
             barY,
             barWidth,
             barHeight,
             "F"
           );
 
-          // Value above bar
           pdf.setFont("helvetica", "bold");
-          pdf.setFontSize(8);
+          pdf.setFontSize(7);
           pdf.setTextColor(0, 0, 0);
 
           pdf.text(
-            String(item.count),
-            barCenterX,
-            Math.max(plotTop - 2, barY - 3),
+            String(value),
+            center,
+            Math.max(plotTop - 2, barY - 2),
             { align: "center" }
           );
         }
 
-        // Category labels below bars
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(6.5);
-        pdf.setTextColor(0, 0, 0);
+        // Prevent crowded date labels on long reporting periods.
+        const shouldShowLabel =
+          chartBuckets.length <= 20 ||
+          index % Math.ceil(chartBuckets.length / 20) === 0 ||
+          index === chartBuckets.length - 1;
 
-        const labelLines = pdf.splitTextToSize(
-          item.name,
-          slotWidth - 1
-        );
+        if (shouldShowLabel) {
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(6);
+          pdf.setTextColor(0, 0, 0);
 
-        pdf.text(
-          labelLines,
-          barCenterX,
-          plotBottom + 5,
-          {
-            align: "center",
-            lineHeightFactor: 1.1,
-          }
-        );
+          pdf.text(
+            bucket.label,
+            center,
+            plotBottom + 5,
+            { align: "center" }
+          );
+        }
       });
-
-      /* BASELINE */
 
       pdf.setDrawColor(100, 100, 100);
       pdf.setLineWidth(0.3);
@@ -1041,12 +911,9 @@ export default function Purpose() {
         plotBottom
       );
 
-      // Space reserved for graph and category labels
-      currentY += 111;
+      currentY += 104;
 
-      /* =================================================
-         TOTAL PURPOSE SELECTIONS
-      ================================================= */
+      /* SUMMARY */
 
       pdf.setDrawColor(175, 175, 175);
       pdf.setLineWidth(0.25);
@@ -1058,14 +925,13 @@ export default function Purpose() {
         currentY
       );
 
-      currentY += 5;
+      currentY += 6;
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
-      pdf.setTextColor(0, 0, 0);
 
       pdf.text(
-        "Total Purpose Selections",
+        `Total ${selectedPurpose} Sessions`,
         margin,
         currentY
       );
@@ -1073,34 +939,42 @@ export default function Purpose() {
       pdf.setFont("helvetica", "normal");
 
       pdf.text(
-        String(analytics.total),
+        String(totalSelections),
         pageWidth - margin,
         currentY,
         { align: "right" }
       );
 
-      currentY += 9;
-
-      /* =================================================
-         CONCLUSION
-      ================================================= */
-
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(10);
-      pdf.setTextColor(0, 0, 0);
+      currentY += 6;
 
       pdf.text(
-        "Conclusion",
+        "Total Registered Sessions",
         margin,
         currentY
       );
+
+      pdf.text(
+        String(analytics.totalSessions),
+        pageWidth - margin,
+        currentY,
+        { align: "right" }
+      );
+
+      currentY += 10;
+
+      /* CONCLUSION */
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(10);
+
+      pdf.text("Conclusion", margin, currentY);
 
       currentY += 5;
 
       const signatureGap = 8;
       const signatureBlockHeight = 17;
 
-      const availableConclusionHeight =
+      const availableHeight =
         pageHeight -
         22 -
         currentY -
@@ -1111,7 +985,6 @@ export default function Purpose() {
       let conclusionLineHeight = 4.4;
       let conclusionLines = [];
 
-      // Reduce font size only when needed to fit the page.
       while (conclusionFontSize >= 7) {
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(conclusionFontSize);
@@ -1121,14 +994,11 @@ export default function Purpose() {
           contentWidth
         );
 
-        conclusionLineHeight =
-          conclusionFontSize * 0.46;
-
-        const requiredHeight =
-          conclusionLines.length * conclusionLineHeight;
+        conclusionLineHeight = conclusionFontSize * 0.46;
 
         if (
-          requiredHeight <= availableConclusionHeight
+          conclusionLines.length * conclusionLineHeight <=
+          availableHeight
         ) {
           break;
         }
@@ -1141,151 +1011,87 @@ export default function Purpose() {
       pdf.setTextColor(0, 0, 0);
 
       conclusionLines.forEach((line) => {
-        pdf.text(
-          line,
-          margin,
-          currentY
-        );
-
+        pdf.text(line, margin, currentY);
         currentY += conclusionLineHeight;
       });
 
-      /* =================================================
-         SIGNATORIES
-      ================================================= */
+      /* SIGNATORIES */
 
       currentY += signatureGap;
 
       const signatureLineWidth = 48;
-      const signatureColumnWidth = contentWidth / 2;
+      const columnWidth = contentWidth / 2;
 
-      const leftLineX =
+      const leftX =
+        margin + (columnWidth - signatureLineWidth) / 2;
+
+      const rightX =
         margin +
-        (signatureColumnWidth - signatureLineWidth) / 2;
+        columnWidth +
+        (columnWidth - signatureLineWidth) / 2;
 
-      const rightLineX =
-        margin +
-        signatureColumnWidth +
-        (signatureColumnWidth - signatureLineWidth) / 2;
+      const leftCenter = leftX + signatureLineWidth / 2;
+      const rightCenter = rightX + signatureLineWidth / 2;
 
-      const leftCenterX =
-        leftLineX + signatureLineWidth / 2;
-
-      const rightCenterX =
-        rightLineX + signatureLineWidth / 2;
-
-      const signatureLabelY = currentY;
-      const nameY = currentY + 7;
-      const lineY = currentY + 9;
-      const positionY = currentY + 13;
-
-      pdf.setTextColor(0, 0, 0);
-
-      // Prepared By
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8);
 
-      pdf.text(
-        "Prepared By:",
-        leftLineX,
-        signatureLabelY
-      );
+      pdf.text("Prepared By:", leftX, currentY);
+      pdf.text("Reviewed By:", rightX, currentY);
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
 
-      pdf.text(
-        "Airon Lingad",
-        leftCenterX,
-        nameY,
-        { align: "center" }
-      );
+      pdf.text("Airon Lingad", leftCenter, currentY + 7, {
+        align: "center",
+      });
+
+      pdf.text("Ms. Remedios Baking", rightCenter, currentY + 7, {
+        align: "center",
+      });
 
       pdf.setDrawColor(0, 0, 0);
       pdf.setLineWidth(0.25);
 
       pdf.line(
-        leftLineX,
-        lineY,
-        leftLineX + signatureLineWidth,
-        lineY
+        leftX,
+        currentY + 9,
+        leftX + signatureLineWidth,
+        currentY + 9
       );
-
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8);
-
-      pdf.text(
-        "Library IT Staff",
-        leftCenterX,
-        positionY,
-        { align: "center" }
-      );
-
-      // Reviewed By
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8);
-
-      pdf.text(
-        "Reviewed By:",
-        rightLineX,
-        signatureLabelY
-      );
-
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(9);
-
-      pdf.text(
-        "Ms. Remedios Baking",
-        rightCenterX,
-        nameY,
-        { align: "center" }
-      );
-
-      pdf.setDrawColor(0, 0, 0);
-      pdf.setLineWidth(0.25);
 
       pdf.line(
-        rightLineX,
-        lineY,
-        rightLineX + signatureLineWidth,
-        lineY
+        rightX,
+        currentY + 9,
+        rightX + signatureLineWidth,
+        currentY + 9
       );
 
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8);
 
-      pdf.text(
-        "IMC Coordinator",
-        rightCenterX,
-        positionY,
-        { align: "center" }
-      );
+      pdf.text("Library IT Staff", leftCenter, currentY + 13, {
+        align: "center",
+      });
 
-      /* FIRST PAGE FOOTER */
+      pdf.text("IMC Coordinator", rightCenter, currentY + 13, {
+        align: "center",
+      });
 
       addFooter(0, 0, false);
 
-      /* =================================================
-         REGISTERED USAGE RECORDS - PAGE 2 ONWARD
-      ================================================= */
+      /* REGISTERED USAGE RECORDS */
 
       pdf.addPage();
 
-      const logRows = filteredLogs.map(
-        (log, index) => {
-          const purposes = getPurposeList(log.purposes);
-
-          return [
-            index + 1,
-            cleanName(log.fullname) || "—",
-            purposes.length > 0
-              ? purposes.join(", ")
-              : "—",
-            formatDateTime(log.session_in),
-            formatDateTime(log.session_out),
-          ];
-        }
-      );
+      const logRows = dateFilteredLogs.map((log, index) => [
+        index + 1,
+        log.fullname || "—",
+        log.grade || "—",
+        getPurposeList(log.purposes).join(", ") || "—",
+        formatDateTime(log.session_in),
+        formatDateTime(log.session_out),
+      ]);
 
       autoTable(pdf, {
         startY: margin,
@@ -1299,35 +1105,25 @@ export default function Purpose() {
 
         tableWidth: contentWidth,
 
-        head: [
-          [
-            "No.",
-            "Name",
-            "Purpose",
-            "Session In",
-            "Session Out",
-          ],
-        ],
+        head: [[
+          "No.",
+          "Student Name",
+          "Grade",
+          "Purpose",
+          "Session In",
+          "Session Out",
+        ]],
 
-        body:
-          logRows.length > 0
-            ? logRows
-            : [
-                [
-                  "—",
-                  "No records found",
-                  "—",
-                  "—",
-                  "—",
-                ],
-              ],
+        body: logRows.length
+          ? logRows
+          : [["—", "No records found", "—", "—", "—", "—"]],
 
         theme: "grid",
         showHead: "everyPage",
 
         styles: {
           font: "helvetica",
-          fontSize: 8,
+          fontSize: 7,
           textColor: [0, 0, 0],
           lineColor: [180, 180, 180],
           lineWidth: 0.2,
@@ -1341,15 +1137,9 @@ export default function Purpose() {
           fillColor: [255, 255, 255],
           textColor: [0, 0, 0],
           fontStyle: "bold",
-          fontSize: 8,
+          fontSize: 7,
           lineColor: [130, 130, 130],
           lineWidth: 0.25,
-          halign: "left",
-        },
-
-        bodyStyles: {
-          textColor: [0, 0, 0],
-          fontStyle: "normal",
         },
 
         alternateRowStyles: {
@@ -1357,26 +1147,12 @@ export default function Purpose() {
         },
 
         columnStyles: {
-          0: {
-            cellWidth: 9,
-            halign: "center",
-          },
-
-          1: {
-            cellWidth: 42,
-          },
-
-          2: {
-            cellWidth: 45,
-          },
-
-          3: {
-            cellWidth: 44,
-          },
-
-          4: {
-            cellWidth: 44,
-          },
+          0: { cellWidth: 8, halign: "center" },
+          1: { cellWidth: 35 },
+          2: { cellWidth: 19 },
+          3: { cellWidth: 38 },
+          4: { cellWidth: 36 },
+          5: { cellWidth: 36 },
         },
 
         didParseCell: (data) => {
@@ -1391,52 +1167,68 @@ export default function Purpose() {
         pageBreak: "auto",
       });
 
-      /* PAGE NUMBERS */
+      const totalPdfPages = pdf.internal.getNumberOfPages();
+      const totalTablePages = totalPdfPages - 1;
 
-      const totalPdfPages =
-        pdf.internal.getNumberOfPages();
-
-      const totalTablePages =
-        totalPdfPages - 1;
-
-      for (
-        let page = 2;
-        page <= totalPdfPages;
-        page++
-      ) {
+      for (let page = 2; page <= totalPdfPages; page++) {
         pdf.setPage(page);
-
-        addFooter(
-          page - 1,
-          totalTablePages,
-          true
-        );
+        addFooter(page - 1, totalTablePages, true);
       }
 
-      /* SAVE PDF */
-
       pdf.save(
-        `Internet_Usage_Report_${periodLabel.replace(
-          /\s+/g,
-          "_"
-        )}.pdf`
+        `Purpose_Report_${selectedPurpose.replace(/\s+/g, "_")}_${startDate}_to_${endDate}.pdf`
       );
-
     } catch (error) {
       console.error("PDF export error:", error);
 
       window.alert(
         error.message ||
-          "Unable to export the PDF report. Please try again."
+        "Unable to export the PDF report. Please try again."
       );
     } finally {
       setExporting(false);
     }
   };
 
-  /* =====================================================
+  /* ==========================================
+     DATE SHORTCUTS
+  ========================================== */
+
+  const setDateRange = (days) => {
+    const end = new Date();
+    const start = new Date();
+
+    start.setDate(start.getDate() - (days - 1));
+
+    setStartDate(formatLocalDate(start));
+    setEndDate(formatLocalDate(end));
+  };
+
+  const setCurrentMonth = () => {
+    const now = new Date();
+
+    const firstDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      1
+    );
+
+    setStartDate(formatLocalDate(firstDay));
+    setEndDate(formatLocalDate(now));
+  };
+
+  const setCurrentYear = () => {
+    const now = new Date();
+
+    const firstDay = new Date(now.getFullYear(), 0, 1);
+
+    setStartDate(formatLocalDate(firstDay));
+    setEndDate(formatLocalDate(now));
+  };
+
+  /* ==========================================
      USER INTERFACE
-  ===================================================== */
+  ========================================== */
 
   return (
     <div className="usage-content">
@@ -1445,14 +1237,15 @@ export default function Purpose() {
 
       <div className="usage-header">
         <div>
-          <h1>Usage</h1>
-
+          <h1>Purpose Usage</h1>
           <p>
-            Internet and computer usage analytics and registered logs
+            Analyze internet and computer usage by purpose
+            within a selected reporting period.
           </p>
         </div>
 
         <div className="usage-header-actions">
+
           <button
             type="button"
             className="usage-btn usage-btn-refresh"
@@ -1466,7 +1259,7 @@ export default function Purpose() {
             type="button"
             className="usage-btn usage-btn-export"
             onClick={exportPDF}
-            disabled={exporting || loading}
+            disabled={exporting || loading || invalidDateRange}
           >
             {exporting ? "Exporting..." : "Export PDF"}
           </button>
@@ -1475,71 +1268,130 @@ export default function Purpose() {
             type="button"
             className="usage-btn usage-btn-excel"
             onClick={exportExcel}
-            disabled={excelExporting || loading}
+            disabled={excelExporting || loading || invalidDateRange}
           >
-            {excelExporting
-              ? "Exporting..."
-              : "Export Excel"}
+            {excelExporting ? "Exporting..." : "Export Excel"}
           </button>
+
         </div>
       </div>
 
       {/* FILTERS */}
 
-      <div className="usage-control-bar">
+      <section className="usage-section purpose-filter-section">
 
-        <div className="usage-filter-group">
-          <label htmlFor="usage-month">
-            Month
-          </label>
-
-          <select
-            id="usage-month"
-            value={selectedMonth}
-            onChange={(event) =>
-              setSelectedMonth(event.target.value)
-            }
-          >
-            <option value="all">All Months</option>
-
-            {MONTHS.map((month) => (
-              <option
-                key={month.value}
-                value={month.value}
-              >
-                {month.label}
-              </option>
-            ))}
-          </select>
+        <div className="usage-section-header">
+          <div>
+            <h2>Report Filters</h2>
+            <p>
+              Select a purpose and customize the reporting dates.
+            </p>
+          </div>
         </div>
 
-        <div className="usage-filter-group">
-          <label htmlFor="usage-year">
-            Year
-          </label>
+        <div className="purpose-filter-grid">
 
-          <select
-            id="usage-year"
-            value={selectedYear}
-            onChange={(event) =>
-              setSelectedYear(event.target.value)
-            }
+          <div className="purpose-filter-field">
+            <label htmlFor="purpose-select">
+              Select Purpose
+            </label>
+
+            <select
+              id="purpose-select"
+              value={selectedPurpose}
+              onChange={(event) =>
+                setSelectedPurpose(event.target.value)
+              }
+            >
+              {PURPOSE_CATEGORIES.map((purpose) => (
+                <option key={purpose} value={purpose}>
+                  {purpose}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="purpose-filter-field">
+            <label htmlFor="purpose-start-date">
+              Start Date
+            </label>
+
+            <input
+              id="purpose-start-date"
+              type="date"
+              value={startDate}
+              max={endDate || today}
+              onChange={(event) =>
+                setStartDate(event.target.value)
+              }
+            />
+          </div>
+
+          <div className="purpose-filter-field">
+            <label htmlFor="purpose-end-date">
+              End Date
+            </label>
+
+            <input
+              id="purpose-end-date"
+              type="date"
+              value={endDate}
+              min={startDate}
+              max={today}
+              onChange={(event) =>
+                setEndDate(event.target.value)
+              }
+            />
+          </div>
+
+        </div>
+
+        <div className="purpose-date-shortcuts">
+
+          <span>Quick Select:</span>
+
+          <button
+            type="button"
+            onClick={() => setDateRange(7)}
           >
-            <option value="all">All Years</option>
+            Last 7 Days
+          </button>
 
-            {YEARS.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
+          <button
+            type="button"
+            onClick={() => setDateRange(30)}
+          >
+            Last 30 Days
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCurrentMonth()}
+          >
+            This Month
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCurrentYear()}
+          >
+            This Year
+          </button>
+
         </div>
 
         <div className="usage-period-display">
           <span>Reporting Period:</span>
           <strong>{periodLabel}</strong>
         </div>
-      </div>
+
+        {invalidDateRange && (
+          <p className="purpose-date-error">
+            Please select a valid start date and end date.
+          </p>
+        )}
+
+      </section>
 
       {/* SUMMARY CARDS */}
 
@@ -1547,76 +1399,90 @@ export default function Purpose() {
 
         <div className="usage-stat-card">
           <span className="usage-stat-label">
-            Purpose Selections
+            Selected Purpose
+          </span>
+
+          <span
+            className="usage-stat-value usage-stat-purpose"
+            style={{ color: PURPOSE_COLORS[selectedPurpose] }}
+          >
+            {selectedPurpose}
+          </span>
+        </div>
+
+        <div className="usage-stat-card">
+          <span className="usage-stat-label">
+            Total Purpose Sessions
           </span>
 
           <span className="usage-stat-value">
-            {analytics.total}
+            {loading ? "—" : analytics.purposeSessions}
           </span>
         </div>
 
         <div className="usage-stat-card">
           <span className="usage-stat-label">
-            Most Used Purpose
-          </span>
-
-          <span className="usage-stat-value usage-stat-purpose">
-            {highestPurpose
-              ? highestPurpose.name
-              : "—"}
-          </span>
-        </div>
-
-        <div className="usage-stat-card">
-          <span className="usage-stat-label">
-            Least Used Purpose
-          </span>
-
-          <span className="usage-stat-value usage-stat-purpose">
-            {lowestPurpose
-              ? lowestPurpose.name
-              : "—"}
-          </span>
-        </div>
-
-        <div className="usage-stat-card">
-          <span className="usage-stat-label">
-            Recorded Sessions
+            All Recorded Sessions
           </span>
 
           <span className="usage-stat-value">
-            {analytics.sessions}
+            {loading ? "—" : analytics.totalSessions}
+          </span>
+        </div>
+
+        <div className="usage-stat-card">
+          <span className="usage-stat-label">
+            Share of Purpose Selections
+          </span>
+
+          <span className="usage-stat-value">
+            {loading ? "—" : `${analytics.percentage}%`}
           </span>
         </div>
 
       </div>
 
-      {/* PURPOSE BREAKDOWN CHART */}
+      {/* GRAPH */}
 
       <section className="usage-section usage-chart-section">
 
         <div className="usage-section-header">
           <div>
-            <h2>Purpose Breakdown</h2>
+            <h2>
+              {selectedPurpose} Usage Graph
+            </h2>
 
             <p>
-              Distribution of recorded purpose selections, ranked by frequency
+              {monthlyGrouping
+                ? "Monthly usage trend"
+                : "Daily usage trend"}
+              {" "}for {periodLabel}
             </p>
           </div>
+
+          <span
+            className="purpose-chart-indicator"
+            style={{
+              backgroundColor: PURPOSE_COLORS[selectedPurpose],
+            }}
+          />
         </div>
 
         {loading ? (
           <div className="usage-empty-state">
             Loading usage data...
           </div>
-        ) : analytics.total === 0 ? (
+        ) : invalidDateRange ? (
           <div className="usage-empty-state">
-            No usage data found for {periodLabel}.
+            Please select a valid reporting period.
+          </div>
+        ) : totalSelections === 0 ? (
+          <div className="usage-empty-state">
+            No {selectedPurpose} usage records found for {periodLabel}.
           </div>
         ) : (
           <div className="usage-chart-container">
             <Bar
-              ref={chartRef}
               data={chartData}
               options={chartOptions}
               plugins={[barValuePlugin]}
@@ -1634,84 +1500,11 @@ export default function Purpose() {
           <h2>Conclusion</h2>
         </div>
 
-        <p>{summaryText}</p>
+        <p>{loading ? "Generating report..." : summaryText}</p>
 
       </section>
 
-      {/* DETAILED PURPOSE BREAKDOWN */}
-
-      <section className="usage-section">
-
-        <div className="usage-section-header">
-          <div>
-            <h2>Detailed Purpose Breakdown</h2>
-
-            <p>
-              Recorded selections and their percentage distribution
-            </p>
-          </div>
-        </div>
-
-        <div className="usage-breakdown-list">
-
-          {breakdown.map((item, index) => (
-            <div
-              className="usage-breakdown-item"
-              key={item.name}
-            >
-
-              <div className="usage-breakdown-rank">
-                {index + 1}.
-              </div>
-
-              <div
-                className="usage-breakdown-color"
-                style={{
-                  backgroundColor:
-                    PURPOSE_COLORS[item.name],
-                }}
-              />
-
-              <div className="usage-breakdown-main">
-
-                <div className="usage-breakdown-top">
-                  <span className="usage-breakdown-name">
-                    {item.name}
-                  </span>
-
-                  <span className="usage-breakdown-count">
-                    {item.count}{" "}
-                    {item.count === 1
-                      ? "selection"
-                      : "selections"}
-                  </span>
-                </div>
-
-                <div className="usage-progress-track">
-                  <div
-                    className="usage-progress-bar"
-                    style={{
-                      width: `${item.percentage}%`,
-                      backgroundColor:
-                        PURPOSE_COLORS[item.name],
-                    }}
-                  />
-                </div>
-
-              </div>
-
-              <div className="usage-breakdown-percentage">
-                {item.percentage}%
-              </div>
-
-            </div>
-          ))}
-
-        </div>
-
-      </section>
-
-      {/* REGISTERED USAGE LOGS */}
+      {/* REGISTERED LOGS */}
 
       <section className="usage-section">
 
@@ -1720,15 +1513,14 @@ export default function Purpose() {
             <h2>Registered Usage Logs</h2>
 
             <p>
-              Individual computer and internet usage records
+              All individual computer and internet usage
+              records within the selected date range.
             </p>
           </div>
 
           <span className="usage-record-count">
-            {filteredLogs.length}{" "}
-            {filteredLogs.length === 1
-              ? "record"
-              : "records"}
+            {dateFilteredLogs.length}{" "}
+            {dateFilteredLogs.length === 1 ? "record" : "records"}
           </span>
         </div>
 
@@ -1739,7 +1531,8 @@ export default function Purpose() {
             <thead>
               <tr>
                 <th>No.</th>
-                <th>Name</th>
+                <th>Student Name</th>
+                <th>Grade</th>
                 <th>Purpose</th>
                 <th>Session In</th>
                 <th>Session Out</th>
@@ -1750,61 +1543,55 @@ export default function Purpose() {
 
               {loading ? (
                 <tr>
-                  <td
-                    colSpan="5"
-                    className="usage-table-message"
-                  >
+                  <td colSpan="6" className="usage-table-message">
                     Loading records...
+                  </td>
+                </tr>
+              ) : invalidDateRange ? (
+                <tr>
+                  <td colSpan="6" className="usage-table-message">
+                    Invalid reporting date range.
                   </td>
                 </tr>
               ) : paginatedLogs.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan="5"
-                    className="usage-table-message"
-                  >
+                  <td colSpan="6" className="usage-table-message">
                     No usage records found.
                   </td>
                 </tr>
               ) : (
-                paginatedLogs.map((log, index) => {
-                  const purposes = getPurposeList(
-                    log.purposes
-                  );
+                paginatedLogs.map((log, index) => (
+                  <tr
+                    key={`${log.session_in}-${index}`}
+                  >
+                    <td>
+                      {(safeCurrentPage - 1) *
+                        ITEMS_PER_PAGE +
+                        index +
+                        1}
+                    </td>
 
-                  return (
-                    <tr
-                      key={`${log.session_in}-${index}`}
-                    >
+                    <td>
+                      {log.fullname || "—"}
+                    </td>
 
-                      <td>
-                        {(safeCurrentPage - 1) *
-                          ITEMS_PER_PAGE +
-                          index +
-                          1}
-                      </td>
+                    <td>
+                      {log.grade || "—"}
+                    </td>
 
-                      <td className="usage-name-cell">
-                        {cleanName(log.fullname) || "—"}
-                      </td>
+                    <td className="usage-purpose-cell">
+                      {getPurposeList(log.purposes).join(", ") || "—"}
+                    </td>
 
-                      <td className="usage-purpose-cell">
-                        {purposes.length > 0
-                          ? purposes.join(", ")
-                          : "—"}
-                      </td>
+                    <td>
+                      {formatDateTime(log.session_in)}
+                    </td>
 
-                      <td>
-                        {formatDateTime(log.session_in)}
-                      </td>
-
-                      <td>
-                        {formatDateTime(log.session_out)}
-                      </td>
-
-                    </tr>
-                  );
-                })
+                    <td>
+                      {formatDateTime(log.session_out)}
+                    </td>
+                  </tr>
+                ))
               )}
 
             </tbody>
@@ -1816,15 +1603,14 @@ export default function Purpose() {
         {/* PAGINATION */}
 
         {!loading &&
-          filteredLogs.length > ITEMS_PER_PAGE && (
+          !invalidDateRange &&
+          dateFilteredLogs.length > ITEMS_PER_PAGE && (
             <div className="usage-pagination">
 
               <button
                 type="button"
                 onClick={() =>
-                  setCurrentPage((page) =>
-                    Math.max(1, page - 1)
-                  )
+                  setCurrentPage((page) => Math.max(1, page - 1))
                 }
                 disabled={safeCurrentPage === 1}
               >
@@ -1840,9 +1626,7 @@ export default function Purpose() {
                     1
                   </button>
 
-                  {pageNumbers[0] > 2 && (
-                    <span>…</span>
-                  )}
+                  {pageNumbers[0] > 2 && <span>…</span>}
                 </>
               )}
 
@@ -1851,38 +1635,25 @@ export default function Purpose() {
                   type="button"
                   key={page}
                   className={
-                    safeCurrentPage === page
-                      ? "active"
-                      : ""
+                    safeCurrentPage === page ? "active" : ""
                   }
-                  onClick={() =>
-                    setCurrentPage(page)
-                  }
+                  onClick={() => setCurrentPage(page)}
                   aria-current={
-                    safeCurrentPage === page
-                      ? "page"
-                      : undefined
+                    safeCurrentPage === page ? "page" : undefined
                   }
                 >
                   {page}
                 </button>
               ))}
 
-              {pageNumbers[
-                pageNumbers.length - 1
-              ] < totalPages && (
+              {pageNumbers[pageNumbers.length - 1] < totalPages && (
                 <>
-                  {pageNumbers[
-                    pageNumbers.length - 1
-                  ] < totalPages - 1 && (
-                    <span>…</span>
-                  )}
+                  {pageNumbers[pageNumbers.length - 1] <
+                    totalPages - 1 && <span>…</span>}
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setCurrentPage(totalPages)
-                    }
+                    onClick={() => setCurrentPage(totalPages)}
                   >
                     {totalPages}
                   </button>
@@ -1896,9 +1667,7 @@ export default function Purpose() {
                     Math.min(totalPages, page + 1)
                   )
                 }
-                disabled={
-                  safeCurrentPage === totalPages
-                }
+                disabled={safeCurrentPage === totalPages}
               >
                 Next
               </button>

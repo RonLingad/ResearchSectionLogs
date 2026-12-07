@@ -6,60 +6,43 @@
   --blue-border: #c5d6e6;
 
   --white: #ffffff;
-
   --green: #16803c;
-  --green-light: #eaf7ee;
-
   --red: #d32f2f;
-  --red-light: #fdeeee;
 
   --text-blue: #123b63;
   --text-blue-light: #5c7892;
 
   --border: #c9d9e8;
-
   --font: Arial, Helvetica, sans-serif;
 }
 
-/* ==========================================
-   GLOBAL
-========================================== */
+/* GLOBAL */
 
 * {
   box-sizing: border-box;
 }
 
-html {
+html,
+body,
+#root {
   width: 100%;
   min-height: 100%;
-  height: auto;
+  margin: 0;
+}
+
+html,
+body {
   overflow-x: hidden;
   overflow-y: auto;
 }
 
 body {
-  margin: 0;
-  width: 100%;
-  min-height: 100vh;
-  height: auto;
-  overflow-x: hidden;
-  overflow-y: auto;
-
   font-family: var(--font);
   background: var(--white);
   color: var(--text-blue);
 }
 
-#root {
-  width: 100%;
-  min-height: 100vh;
-  height: auto;
-  overflow: visible;
-}
-
-/* ==========================================
-   MAIN PANEL
-========================================== */
+/* MAIN PANEL */
 
 .admin-panel {
   display: flex;
@@ -68,49 +51,56 @@ body {
   background: var(--white);
 }
 
-/* ==========================================
-   SIDEBAR
-========================================== */
+/* SIDEBAR */
 
 .admin-sidebar {
   position: fixed;
   top: 0;
   left: 0;
-
-  width: 265px;
-  min-width: 265px;
-  height: 100vh;
-  height: 100dvh;
-  min-height: 100vh;
+  z-index: 1000;
 
   display: flex;
   flex-direction: column;
 
-  overflow: hidden;
+  width: 265px;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+
+  overflow-y: auto;
+  overflow-x: hidden;
 
   background: var(--blue);
   color: var(--white);
   border-right: 1px solid var(--blue-border);
 
-  z-index: 1000;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
 }
 
-/* ==========================================
-   SIDEBAR BRAND
-========================================== */
+.admin-sidebar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.admin-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+}
+
+/* SIDEBAR BRAND */
 
 .sidebar-brand {
-  padding: 24px 18px 21px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+  padding: 22px 18px;
   text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .sidebar-brand h1 {
   margin: 0;
   color: var(--white);
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.3px;
 }
 
 .sidebar-brand span {
@@ -118,104 +108,9 @@ body {
   margin-top: 7px;
   color: var(--white);
   font-size: 12px;
-  font-weight: 400;
 }
 
-/* ==========================================
-   SIDEBAR MENU
-========================================== */
-
-.sidebar-menu {
-  padding: 15px 0 5px;
-}
-
-.menu-title {
-  padding: 12px 18px;
-  color: var(--white);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-/* ==========================================
-   MENU ITEM
-========================================== */
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 100%;
-  min-height: 50px;
-  padding: 0 20px;
-
-  border: none;
-  border-left: 4px solid transparent;
-
-  background: transparent;
-  color: var(--white);
-
-  text-align: center;
-  font-family: var(--font);
-  font-size: 15px;
-  font-weight: 500;
-
-  cursor: pointer;
-
-  transition: background 0.15s ease, border 0.15s ease;
-}
-
-.menu-item:hover {
-  background: var(--blue-hover);
-  color: var(--white);
-}
-
-.menu-item.active {
-  background: var(--white);
-  border-left-color: var(--green);
-  color: var(--blue);
-  font-weight: 700;
-}
-
-/* ==========================================
-   ANALYTICS
-========================================== */
-
-.sidebar-analytics {
-  margin-top: 17px;
-  border-top: 1px solid rgba(255, 255, 255, 0.25);
-  padding-bottom: 20px;
-}
-
-.side-stat {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  min-height: 46px;
-  padding: 0 22px;
-
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-.side-stat span {
-  color: var(--white);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.side-stat strong {
-  color: var(--white);
-  font-size: 17px;
-  font-weight: 700;
-}
-
-/* ==========================================
-   PEAK USAGE
-========================================== */
+/* PEAK USAGE */
 
 .side-peak {
   display: flex;
@@ -223,10 +118,11 @@ body {
   align-items: center;
   gap: 5px;
 
-  margin: 16px 17px 0;
-  padding: 15px 10px;
+  flex-shrink: 0;
+  margin: 15px 16px;
+  padding: 13px 10px;
 
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 5px;
 
   background: var(--green);
@@ -243,7 +139,6 @@ body {
 .side-peak strong {
   color: var(--white);
   font-size: 14px;
-  font-weight: 700;
 }
 
 .side-peak small {
@@ -251,64 +146,144 @@ body {
   font-size: 11px;
 }
 
-/* ==========================================
-   LOGOUT
-========================================== */
+/* SIDEBAR MENU */
 
-.sidebar-logout {
-  margin-top: auto;
-  padding: 20px;
+.sidebar-menu {
+  flex-shrink: 0;
+  padding: 5px 0 12px;
 }
 
-.logout-button {
-  width: 100%;
-  min-height: 45px;
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 6px;
+  width: 100%;
+  min-height: 47px;
+  padding: 9px 16px;
+
+  border: none;
+  border-left: 4px solid transparent;
 
   background: transparent;
   color: var(--white);
 
+  text-align: center;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 500;
+
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.menu-item:hover {
+  background: var(--blue-hover);
+}
+
+.menu-item.active {
+  background: var(--white);
+  border-left-color: var(--green);
+  color: var(--blue);
+  font-weight: 700;
+}
+
+/* ANALYTICS */
+
+.sidebar-analytics {
+  flex-shrink: 0;
+  margin-top: 5px;
+  padding-bottom: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.menu-title {
+  padding: 13px 18px 8px;
+  color: var(--white);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.side-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  min-height: 39px;
+  padding: 0 20px;
+
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.side-stat span {
+  color: var(--white);
+  font-size: 12px;
+}
+
+.side-stat strong {
+  color: var(--white);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* LOGOUT */
+
+.sidebar-logout {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding: 15px 18px 18px;
+
+  position: sticky;
+  bottom: 0;
+
+  background: var(--blue);
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.logout-button {
+  display: block;
+  width: 100%;
+  min-height: 43px;
+
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 5px;
+
+  background: transparent;
+  color: var(--white);
+
+  font-family: var(--font);
   font-size: 14px;
   font-weight: 600;
+
   cursor: pointer;
-  font-family: Arial, Helvetica, sans-serif;
+  transition: background 0.15s ease;
 }
 
 .logout-button:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.13);
 }
 
-/* ==========================================
-   MAIN CONTENT
-========================================== */
+/* MAIN CONTENT */
 
 .admin-content {
   flex: 1;
   min-width: 0;
-
   width: calc(100% - 265px);
-  margin-left: 265px;
-
   min-height: 100vh;
-  height: auto;
-
+  margin-left: 265px;
   padding: 25px 28px 30px;
-
   background: var(--white);
-  overflow: visible;
 }
 
-/* ==========================================
-   TOP BAR
-========================================== */
+/* TOP BAR */
 
 .top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-
   min-height: 38px;
   margin-bottom: 14px;
 }
@@ -334,41 +309,33 @@ body {
   font-size: 14px;
 }
 
-/* ==========================================
-   FILTER BAR
-========================================== */
+/* FILTER BAR */
 
 .control-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 9px;
-
   min-height: 43px;
   margin-bottom: 14px;
-
-  flex-wrap: nowrap;
 }
 
-/* ==========================================
-   SEARCH BAR
-========================================== */
+/* SEARCH */
 
 .search-box {
   display: flex;
-  width: 430px;
-  min-width: 330px;
+  width: 350px;
+  min-width: 250px;
   height: 42px;
 }
 
 .search-box input {
   flex: 1;
-  margin-right: 10px;
   min-width: 0;
-
   padding: 0 14px;
 
   border: 1px solid var(--blue-border);
-  border-right: none;
+  border-radius: 4px 0 0 4px;
 
   outline: none;
   background: var(--white);
@@ -384,20 +351,21 @@ body {
 
 .search-box input::placeholder {
   color: var(--text-blue-light);
-  opacity: 0.75;
 }
 
 .search-button {
   width: 76px;
+  flex-shrink: 0;
 
   border: 1px solid var(--blue);
+  border-radius: 0 4px 4px 0;
+
   background: var(--blue);
   color: var(--white);
 
   font-family: var(--font);
   font-size: 12px;
   font-weight: 600;
-
   cursor: pointer;
 }
 
@@ -405,14 +373,12 @@ body {
   background: var(--blue-hover);
 }
 
-/* ==========================================
-   SELECT FILTERS
-========================================== */
+/* SELECT FILTERS */
 
 .control-bar select {
   height: 42px;
-  min-width: 120px;
-  padding: 0 11px;
+  min-width: 115px;
+  padding: 0 10px;
 
   border: 1px solid var(--blue-border);
   border-radius: 4px;
@@ -423,8 +389,6 @@ body {
 
   font-family: var(--font);
   font-size: 13px;
-  font-weight: 500;
-
   cursor: pointer;
 }
 
@@ -432,9 +396,7 @@ body {
   border-color: var(--blue);
 }
 
-/* ==========================================
-   RESET
-========================================== */
+/* RESET */
 
 .reset-button {
   height: 42px;
@@ -449,7 +411,6 @@ body {
   font-family: var(--font);
   font-size: 13px;
   font-weight: 600;
-
   cursor: pointer;
 }
 
@@ -457,31 +418,23 @@ body {
   background: var(--blue-light);
 }
 
-/* ==========================================
-   SPACER
-========================================== */
-
 .control-spacer {
   flex: 1;
 }
 
-/* ==========================================
-   ACTION BUTTONS
-========================================== */
+/* ACTION AND EXPORT BUTTONS */
 
 .action-button,
 .export-button {
   height: 42px;
   padding: 0 15px;
-
   border-radius: 4px;
 
   font-family: var(--font);
   font-size: 12px;
   font-weight: 600;
-
-  cursor: pointer;
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .action-button {
@@ -499,10 +452,6 @@ body {
   cursor: not-allowed;
 }
 
-/* ==========================================
-   EXCEL
-========================================== */
-
 .export-button.excel {
   border: 1px solid var(--green);
   background: var(--green);
@@ -512,10 +461,6 @@ body {
 .export-button.excel:hover {
   background: #116b32;
 }
-
-/* ==========================================
-   PDF
-========================================== */
 
 .export-button.pdf {
   border: 1px solid var(--red);
@@ -527,9 +472,7 @@ body {
   background: #b92525;
 }
 
-/* ==========================================
-   TABLE
-========================================== */
+/* RECORDS TABLE */
 
 .records-table {
   width: 100%;
@@ -543,7 +486,7 @@ body {
 
 .records-table table {
   width: 100%;
-  min-width: 900px;
+  min-width: 850px;
 
   border-collapse: collapse;
   table-layout: auto;
@@ -552,9 +495,7 @@ body {
   font-size: 14px;
 }
 
-/* ==========================================
-   TABLE HEADER
-========================================== */
+/* TABLE HEADER */
 
 .records-table thead th {
   height: 48px;
@@ -563,7 +504,7 @@ body {
   background: var(--blue);
   color: var(--white);
 
-  border-right: 1px solid rgba(255, 255, 255, 0.25);
+  border-right: 1px solid rgba(255, 255, 255, 0.2);
 
   text-align: left;
   font-size: 13px;
@@ -580,24 +521,17 @@ body {
   border-right: none;
 }
 
-/* ==========================================
-   TABLE ROW
-========================================== */
+/* TABLE ROWS */
 
 .records-table tbody tr {
   border-bottom: 1px solid var(--blue-border);
   background: var(--white);
-
   transition: background 0.12s ease;
 }
 
 .records-table tbody tr:hover {
   background: var(--blue-light);
 }
-
-/* ==========================================
-   TABLE DATA
-========================================== */
 
 .records-table tbody td {
   height: 54px;
@@ -614,9 +548,7 @@ body {
   border-bottom: none;
 }
 
-/* ==========================================
-   NUMBER
-========================================== */
+/* ROW NUMBER */
 
 .number-column {
   width: 55px;
@@ -625,20 +557,19 @@ body {
   font-weight: 600;
 }
 
-/* ==========================================
-   STUDENT NAME
-========================================== */
+/* UID */
 
-.name-cell {
-  min-width: 230px;
-  color: var(--text-blue) !important;
+.uid-cell {
+  min-width: 190px;
+  color: var(--blue) !important;
+
+  font-family: "Courier New", monospace !important;
   font-size: 15px !important;
   font-weight: 700;
+  letter-spacing: 0.8px;
 }
 
-/* ==========================================
-   GRADE
-========================================== */
+/* GRADE */
 
 .grade-label {
   display: inline-block;
@@ -654,18 +585,14 @@ body {
   font-weight: 700;
 }
 
-/* ==========================================
-   TIME
-========================================== */
+/* TIME */
 
 .time-cell {
   color: var(--text-blue) !important;
   font-size: 14px !important;
 }
 
-/* ==========================================
-   EMPTY ROW
-========================================== */
+/* EMPTY ROW */
 
 .empty-row {
   height: 140px !important;
@@ -674,13 +601,10 @@ body {
   font-size: 14px !important;
 }
 
-/* ==========================================
-   TABLE FOOTER
-========================================== */
+/* TABLE FOOTER */
 
 .table-footer {
   position: relative;
-
   display: flex;
   align-items: center;
   justify-content: center;
@@ -689,9 +613,7 @@ body {
   padding: 10px 0;
 }
 
-/* ==========================================
-   PAGINATION
-========================================== */
+/* PAGINATION */
 
 .pagination {
   display: flex;
@@ -714,7 +636,6 @@ body {
   font-family: var(--font);
   font-size: 12px;
   font-weight: 600;
-
   cursor: pointer;
 }
 
@@ -735,14 +656,11 @@ body {
   cursor: not-allowed;
 }
 
-/* ==========================================
-   FOOTER RESULT
-========================================== */
+/* FOOTER RESULTS */
 
 .footer-results {
   position: absolute;
   right: 0;
-
   color: var(--text-blue-light);
   font-size: 12px;
 }
@@ -752,9 +670,7 @@ body {
   font-weight: 700;
 }
 
-/* ==========================================
-   PURPOSE / USAGE
-========================================== */
+/* EMBEDDED PAGES */
 
 .embedded-page {
   width: 100%;
@@ -762,49 +678,46 @@ body {
   background: var(--white);
 }
 
-/* ==========================================
-   ADMIN LOGIN
-========================================== */
+/* LOGIN PAGE */
 
 .admin-login-page {
-  min-height: 100vh;
-  background: #eef5fb;
-
   display: flex;
   align-items: center;
   justify-content: center;
 
+  min-height: 100vh;
   padding: 20px;
-  font-family: Arial, Helvetica, sans-serif;
+
+  background: var(--blue-light);
+  font-family: var(--font);
 }
 
 .admin-login-card {
   width: 100%;
   max-width: 400px;
-
-  background: #ffffff;
-  border: 1px solid #c9d9e8;
-  border-radius: 10px;
-
   padding: 35px;
+
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 10px;
 
   box-shadow: 0 8px 30px rgba(11, 42, 74, 0.12);
 }
 
 .admin-login-header {
-  text-align: center;
   margin-bottom: 30px;
+  text-align: center;
 }
 
 .admin-login-header h1 {
   margin: 0;
-  color: #0b2a4a;
+  color: var(--blue);
   font-size: 28px;
 }
 
 .admin-login-header p {
   margin: 8px 0 0;
-  color: #5c7892;
+  color: var(--text-blue-light);
   font-size: 14px;
 }
 
@@ -815,39 +728,37 @@ body {
 .admin-login-field label {
   display: block;
   margin-bottom: 7px;
-  color: #123b63;
-  font-weight: 600;
+  color: var(--text-blue);
   font-size: 14px;
+  font-weight: 600;
 }
 
 .admin-login-field input {
   width: 100%;
-  box-sizing: border-box;
   height: 45px;
   padding: 0 13px;
 
-  border: 1px solid #c9d9e8;
+  border: 1px solid var(--border);
   border-radius: 6px;
 
   outline: none;
+  font-family: var(--font);
   font-size: 14px;
-  font-family: Arial, Helvetica, sans-serif;
 }
 
 .admin-login-field input:focus {
-  border-color: #0b2a4a;
+  border-color: var(--blue);
 }
 
 .admin-login-error {
-  background: #fdeeee;
-  color: #d32f2f;
+  margin-bottom: 18px;
+  padding: 10px 12px;
 
   border: 1px solid #f1bcbc;
   border-radius: 6px;
 
-  padding: 10px 12px;
-  margin-bottom: 18px;
-
+  background: #fdeeee;
+  color: var(--red);
   font-size: 13px;
 }
 
@@ -858,39 +769,35 @@ body {
   border: none;
   border-radius: 6px;
 
-  background: #0b2a4a;
-  color: #ffffff;
+  background: var(--blue);
+  color: var(--white);
 
+  font-family: var(--font);
   font-size: 15px;
   font-weight: 600;
-
   cursor: pointer;
-  font-family: Arial, Helvetica, sans-serif;
 }
 
 .admin-login-button:hover {
-  background: #123e68;
+  background: var(--blue-hover);
 }
 
-/* ==========================================
-   RESPONSIVE - 1400px
-========================================== */
+/* RESPONSIVE: 1400px */
 
 @media (max-width: 1400px) {
   .admin-sidebar {
     width: 245px;
-    min-width: 245px;
   }
 
   .admin-content {
     width: calc(100% - 245px);
     margin-left: 245px;
-    padding: 22px 22px 28px;
+    padding: 22px;
   }
 
   .search-box {
-    width: 350px;
-    min-width: 280px;
+    width: 300px;
+    min-width: 220px;
   }
 
   .control-bar {
@@ -898,26 +805,20 @@ body {
   }
 
   .control-bar select {
-    min-width: 105px;
-    padding-left: 8px;
-    padding-right: 8px;
+    min-width: 100px;
   }
 
   .action-button,
   .export-button {
-    padding-left: 10px;
-    padding-right: 10px;
+    padding: 0 10px;
   }
 }
 
-/* ==========================================
-   RESPONSIVE - 1100px
-========================================== */
+/* RESPONSIVE: 1100px */
 
 @media (max-width: 1100px) {
   .admin-sidebar {
     width: 225px;
-    min-width: 225px;
   }
 
   .admin-content {
@@ -926,23 +827,17 @@ body {
     padding: 18px;
   }
 
-  .control-bar {
-    flex-wrap: wrap;
+  .control-spacer {
+    display: none;
   }
 
   .search-box {
     width: 100%;
-    max-width: 500px;
-  }
-
-  .control-spacer {
-    display: none;
+    max-width: 450px;
   }
 }
 
-/* ==========================================
-   RESPONSIVE - 800px
-========================================== */
+/* RESPONSIVE: TABLET */
 
 @media (max-width: 800px) {
   .admin-panel {
@@ -955,33 +850,44 @@ body {
     left: auto;
 
     width: 100%;
-    min-width: 100%;
     height: auto;
-    min-height: auto;
+    min-height: 0;
+    max-height: none;
 
     overflow: visible;
   }
 
   .sidebar-brand {
-    padding: 18px;
+    padding: 17px;
+  }
+
+  .side-peak {
+    margin: 12px 15px;
   }
 
   .sidebar-menu {
     display: flex;
+    flex-wrap: wrap;
     padding: 0;
-  }
-
-  .sidebar-menu .menu-title {
-    display: none;
   }
 
   .menu-item {
     width: 50%;
-    min-height: 48px;
+    min-height: 45px;
   }
 
   .sidebar-analytics {
     display: none;
+  }
+
+  .sidebar-logout {
+    position: static;
+    margin-top: 0;
+    padding: 12px 15px;
+  }
+
+  .logout-button {
+    min-height: 40px;
   }
 
   .admin-content {
@@ -993,7 +899,7 @@ body {
 
   .control-bar {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -1020,15 +926,9 @@ body {
   .footer-results {
     position: static;
   }
-
-  .sidebar-logout {
-    margin-top: 0;
-  }
 }
 
-/* ==========================================
-   RESPONSIVE - 500px
-========================================== */
+/* RESPONSIVE: MOBILE */
 
 @media (max-width: 500px) {
   .admin-content {
@@ -1039,7 +939,6 @@ body {
     align-items: flex-start;
     flex-direction: column;
     gap: 7px;
-    height: auto;
   }
 
   .control-bar {
@@ -1066,13 +965,7 @@ body {
     min-width: 34px;
     height: 34px;
   }
-}
 
-/* ==========================================
-   MOBILE LOGIN
-========================================== */
-
-@media (max-width: 600px) {
   .admin-login-page {
     padding: 15px;
   }
