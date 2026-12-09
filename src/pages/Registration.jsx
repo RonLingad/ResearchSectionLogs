@@ -31,6 +31,13 @@ export default function Registration() {
   const [errorMessage, setErrorMessage] = useState("");
   const [registrationCode, setRegistrationCode] = useState("");
   const [showReference, setShowReference] = useState(false);
+  const [sessionExpiration, setSessionExpiration] = useState("");
+
+  const closeReference = () => {
+    setShowReference(false);
+    setRegistrationCode("");
+    setSessionExpiration("");
+  };
 
   const togglePurpose = (purpose) => {
     setPurposes((current) =>
@@ -60,6 +67,7 @@ export default function Registration() {
 
     try {
       const sessionIn = new Date();
+
       const sessionOut = new Date(
         sessionIn.getTime() + 15 * 60 * 1000
       );
@@ -79,19 +87,29 @@ export default function Registration() {
 
       if (error) throw error;
 
-      // Reset the form for the next registration
+      // Reset registration form
       setGrade("");
       setPurposes([]);
 
-      // Show only the generated registration reference
+      // Set registration reference
       setRegistrationCode(data.fullname || "");
+
+      // Set formatted session expiration time
+      setSessionExpiration(
+        sessionOut.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        })
+      );
+
+      // Display registration popup
       setShowReference(true);
 
-      // Automatically close after 1 second
+      // Automatically close popup after 3 seconds
       window.setTimeout(() => {
-        setShowReference(false);
-        setRegistrationCode("");
-      }, 1000);
+        closeReference();
+      }, 5000);
 
     } catch (error) {
       console.error("Registration error:", error);
@@ -181,7 +199,6 @@ export default function Registration() {
 
       </section>
 
-
       {/* RIGHT PANEL - REGISTRATION */}
       <section className="registration-panel">
 
@@ -200,7 +217,6 @@ export default function Registration() {
             </p>
 
           </div>
-
 
           <form onSubmit={handleSubmit}>
 
@@ -233,7 +249,6 @@ export default function Registration() {
               </select>
 
             </div>
-
 
             {/* PURPOSE */}
             <div className="form-group purpose-group">
@@ -274,14 +289,12 @@ export default function Registration() {
 
             </div>
 
-
             {/* ERROR MESSAGE */}
             {errorMessage && (
               <div className="registration-error">
                 {errorMessage}
               </div>
             )}
-
 
             {/* REGISTER BUTTON */}
             <button
@@ -302,7 +315,6 @@ export default function Registration() {
 
       </section>
 
-
       {/* REGISTRATION REFERENCE POPUP */}
       {showReference && (
         <div className="reference-overlay">
@@ -312,6 +324,68 @@ export default function Registration() {
             <span>REGISTRATION REFERENCE</span>
 
             <strong>{registrationCode}</strong>
+
+            <p
+              style={{
+                margin: "5px 0 0",
+                color: "#333333",
+                fontSize: "14px",
+                lineHeight: 1.6,
+                textAlign: "center",
+              }}
+            >
+              You may now use the computer until your session expires.
+            </p>
+
+            <div
+              style={{
+                marginTop: "5px",
+                padding: "12px 18px",
+                width: "100%",
+                background: "#f0f4fa",
+                color: "#173f7a",
+                textAlign: "center",
+              }}
+            >
+              <span
+                style={{
+                  display: "block",
+                  marginBottom: "5px",
+                  fontSize: "11px",
+                  letterSpacing: "0.5px",
+                }}
+              >
+                SESSION EXPIRES AT
+              </span>
+
+              <strong
+                style={{
+                  fontSize: "22px",
+                  letterSpacing: "0",
+                }}
+              >
+                {sessionExpiration}
+              </strong>
+            </div>
+
+            <button
+              type="button"
+              onClick={closeReference}
+              style={{
+                width: "100%",
+                minHeight: "44px",
+                marginTop: "8px",
+                border: "none",
+                borderRadius: "0",
+                background: "#173f7a",
+                color: "#ffffff",
+                fontSize: "14px",
+                fontWeight: "700",
+                cursor: "pointer",
+              }}
+            >
+              CLOSE
+            </button>
 
           </div>
 
